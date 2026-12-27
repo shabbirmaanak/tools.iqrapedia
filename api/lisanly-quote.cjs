@@ -6,7 +6,7 @@
 "use strict";
 const Q = require("../lib/lisanly/quotes.cjs");
 const QURAN = require("../lib/lisanly/data/quran.json");
-const { query } = require("./lisanly-check.cjs");
+const { query, logError } = require("./lisanly-check.cjs");
 
 const BISM = "بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ ";
 function juzOf(s, a) {
@@ -111,6 +111,7 @@ async function handler(req, res) {
       credit: "Quran text: Tanzil, tanzil.net" });
   } catch (e) {
     console.error(e);
+    await logError(req, e && e.message || e);
     return res.status(503).json({ error: "Quotes unavailable" });
   }
 }

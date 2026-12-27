@@ -100,11 +100,67 @@ async function logUsage(req, units) {
   } catch (e) { /* non-fatal */ }
 }
 
+// Reports which words this check() call flagged (word + why: spelling,
+// house-style, letter-form or Arabic hint) and how many times each one came
+// up in this one paste, so the admin "Lisanly Words" report can show which
+// words people most often get flagged on - never the pasted text itself,
+// never anything about who pasted it, and never whether they clicked a
+// suggestion (that is deliberately not tracked). Same best-effort,
+// awaited-with-timeout reasoning as logUsage/logError above.
+async function logFlaggedWords(req, issues) {
+  if (!issues || !issues.length) return;
+  const counts = new Map();
+  for (const x of issues) {
+    const key = x.word + "\u0001" + x.type;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const entries = Array.from(counts, ([key, count]) => {
+    const i = key.indexOf("\u0001");
+    return { word: key.slice(0, i), issue_type: key.slice(i + 1), count };
+  }).slice(0, 300);
+  try {
+    const proto = (req.headers["x-forwarded-proto"] || "https").split(",")[0];
+    const host = req.headers.host;
+    if (!host) return;
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 2000);
+    await fetch(`${proto}://${host}/api/internal/log-lisanly-words`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entries }),
+      signal: controller.signal
+    }).catch(() => {});
+    clearTimeout(t);
+  } catch (e) { /* non-fatal */ }
+}
+
+// Forwards a genuine failure (not reachable here, as above with logUsage - a
+// different runtime) to the same error_log table every other tool's failures
+// land in, so the admin "Tool Health" panel shows Lisanly's problems too.
+// Non-fatal and best-effort, same reasoning as logUsage: never let logging
+// itself turn into a second failure on top of the real one.
+async function logError(req, message) {
+  try {
+    const proto = (req.headers["x-forwarded-proto"] || "https").split(",")[0];
+    const host = req.headers.host;
+    if (!host) return;
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 2000);
+    await fetch(`${proto}://${host}/api/internal/log-error`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tool: "lisanly", message: String(message).slice(0, 2000), path: req.url || "" }),
+      signal: controller.signal
+    }).catch(() => {});
+    clearTimeout(t);
+  } catch (e) { /* non-fatal */ }
+}
+
 async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "GET") {
     try { const c = await getChecker(); return res.status(200).json({ size: c.size() }); }
-    catch (e) { console.error(e); return res.status(503).json({ error: "Dictionary unavailable" }); }
+    catch (e) { console.error(e); await logError(req, e && e.message || e); return res.status(503).json({ error: "Dictionary unavailable" }); }
   }
   if (req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ error: "Use POST" }); }
   let body = req.body;
@@ -115,9 +171,11 @@ async function handler(req, res) {
     const c = await getChecker();
     const out = c.check(text, { known: list(body.known), ignored: list(body.ignored) });
     await logUsage(req, out.words);
+    await logFlaggedWords(req, out.issues);
     return res.status(200).json({ words: out.words, issues: out.issues, size: c.size() });
   } catch (e) {
     console.error(e);
+    await logError(req, e && e.message || e);
     return res.status(503).json({ error: "Dictionary unavailable" });
   }
 }
@@ -125,3 +183,4 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.getChecker = getChecker;
 module.exports.query = query;
+module.exports.logError = logError;

@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LSD-OCR — Admin Dashboard</title>
+<title>Admin Dashboard — Lisan al-Dawat Tools</title>
+<meta name="description" content="Private admin dashboard for Lisan al-Dawat Tools: review community suggestions, handwriting samples and feedback, see usage stats, and monitor tool health. Not linked from the public site.">
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="/static/img/logo.png">
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
@@ -197,12 +199,28 @@ globalThis.tailwind.config = {
                         <span class="hidden lg:inline flex-1 text-left">Usage Stats</span>
                         <span class="lg:hidden">Usage</span>
                     </button>
+                    <button data-tab="health" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">health_and_safety</span>
+                        <span class="hidden lg:inline flex-1 text-left">Tool Health</span>
+                        <span class="lg:hidden">Health</span>
+                        <span id="badge-health" class="badge-count hidden bg-light-error text-light-on-error absolute top-0 right-2 lg:static">0</span>
+                    </button>
+                    <button data-tab="upload" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+                        <span class="hidden lg:inline flex-1 text-left">Upload Content</span>
+                        <span class="lg:hidden">Upload</span>
+                    </button>
+                    <button data-tab="lisanly-words" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">spellcheck</span>
+                        <span class="hidden lg:inline flex-1 text-left">Lisanly Words</span>
+                        <span class="lg:hidden">Lisanly</span>
+                    </button>
                 </nav>
 
                 <div class="hidden lg:block pt-gutter-md border-t border-light-primary-container w-full">
-                    <a href="/converter" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-light-on-primary-container hover:text-light-on-primary font-body text-label-lg transition-colors duration-state-change">
+                    <a href="/" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-light-on-primary-container hover:text-light-on-primary font-body text-label-lg transition-colors duration-state-change">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-                        <span>Back to Converter</span>
+                        <span>Back to all tools</span>
                     </a>
                 </div>
             </div>
@@ -233,7 +251,7 @@ globalThis.tailwind.config = {
                     <button id="btn-refresh" class="inline-flex items-center justify-center gap-gutter-xs w-9 h-9 sm:w-auto sm:px-gutter-md sm:py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
                         <span id="refresh-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span><span class="hidden sm:inline">Refresh</span>
                     </button>
-                    <a href="/converter" class="lg:hidden w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant flex items-center justify-center" title="Back to Converter">
+                    <a href="/" class="lg:hidden w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant flex items-center justify-center" title="Back to all tools">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
                     </a>
                     <button id="btn-logout-mobile" class="lg:hidden w-9 h-9 rounded-sm border border-light-error-container bg-light-error-container/30 text-light-error flex items-center justify-center">
@@ -243,7 +261,7 @@ globalThis.tailwind.config = {
             </header>
 
             <!-- Overview KPI strip -->
-            <div id="overview-strip" class="px-gutter-md sm:px-gutter-xl pt-gutter-lg grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-gutter-md">
+            <div id="overview-strip" class="px-gutter-md sm:px-gutter-xl pt-gutter-lg grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-gutter-md">
                 <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
                     <div class="w-9 h-9 rounded-sm bg-light-secondary-container/30 text-light-secondary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">lightbulb</span></div>
                     <div class="min-w-0">
@@ -277,6 +295,13 @@ globalThis.tailwind.config = {
                     <div class="min-w-0">
                         <div id="kpi-total-people" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-10 h-5">&nbsp;</div>
                         <div class="font-body text-label-sm text-light-on-surface-variant truncate">Distinct people (est.)</div>
+                    </div>
+                </div>
+                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
+                    <div class="w-9 h-9 rounded-sm bg-light-error-container/30 text-light-error flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">bug_report</span></div>
+                    <div class="min-w-0">
+                        <div id="kpi-open-errors" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-8 h-5">&nbsp;</div>
+                        <div class="font-body text-label-sm text-light-on-surface-variant truncate">Open problems</div>
                     </div>
                 </div>
             </div>
@@ -352,6 +377,101 @@ globalThis.tailwind.config = {
                         <p class="font-body text-label-sm text-light-on-surface-variant">Awraq and Pagination upload originals straight to Vercel Blob storage and delete them again once processed. This tracks whether the daily sweep that catches anything left behind is still actually running — so a runaway store shows up here, not as a billing alert.</p>
                         <div id="blob-health-content" class="flex flex-col gap-gutter-sm"></div>
                         <p id="blob-health-error-msg" class="hidden font-body text-label-sm text-light-error"></p>
+                    </div>
+                </div>
+
+                <div id="panel-health" class="hidden flex-col gap-gutter-lg">
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                        <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">dns</span> System dependencies</h3>
+                        <div id="dependency-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm"></div>
+                    </div>
+
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+                        <div class="flex items-center justify-between flex-wrap gap-gutter-sm">
+                            <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-error" aria-hidden="true">bug_report</span> Open problems</h3>
+                            <div class="flex items-center gap-gutter-sm">
+                                <label class="flex items-center gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">
+                                    <input id="errors-show-resolved" type="checkbox" class="rounded-sm">
+                                    Show resolved too
+                                </label>
+                                <select id="errors-tool-filter" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                                    <option value="">All tools</option>
+                                </select>
+                                <button id="btn-resolve-all-errors" class="shrink-0 px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface-variant font-body text-label-lg">Resolve all</button>
+                            </div>
+                        </div>
+                        <div id="errors-list" class="flex flex-col gap-gutter-sm"></div>
+                        <div id="errors-empty-msg" class="hidden flex-col items-center text-center font-body text-body-md text-light-on-surface-variant py-14 gap-gutter-sm">
+                            <span class="material-symbols-outlined text-headline-lg text-light-outline-variant" aria-hidden="true">check_circle</span>
+                            <span>No open problems. Everything's quiet.</span>
+                        </div>
+                        <p id="errors-error-msg" class="hidden text-center font-body text-body-md text-light-error py-gutter-md"></p>
+                    </div>
+                </div>
+
+                <div id="panel-upload" class="hidden flex-col gap-gutter-lg">
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+                        <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">upload_file</span> Upload corrections</h3>
+                        <p class="font-body text-label-sm text-light-on-surface-variant">Adds entries straight into a tool's database - no code deploy needed, the tool picks them up itself (Lisanly within an hour, the rest immediately). New entries go live right away; anything that collides with an existing, different entry comes back below for you to decide.</p>
+
+                        <label class="flex flex-col gap-gutter-xs">
+                            <span class="font-body text-label-lg text-light-on-surface">Where does this go?</span>
+                            <select id="upload-target" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"></select>
+                        </label>
+
+                        <p id="upload-format-hint" class="font-body text-label-sm text-light-on-surface-variant bg-light-surface-container rounded-sm p-gutter-sm"></p>
+
+                        <div class="flex items-center gap-gutter-sm flex-wrap">
+                            <input id="upload-file-input" type="file" accept=".txt,.csv,.tsv" class="flex-1 min-w-[200px] font-body text-body-md text-light-on-surface-variant file:mr-gutter-sm file:py-gutter-xs file:px-gutter-md file:rounded-sm file:border-0 file:bg-light-primary file:text-light-on-primary file:font-body file:text-label-lg">
+                            <button id="btn-upload-content" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-sm bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+                                <span class="material-symbols-outlined text-title-md" aria-hidden="true">publish</span> Upload
+                            </button>
+                        </div>
+                        <p id="upload-status-msg" class="hidden font-body text-label-sm"></p>
+                    </div>
+
+                    <div id="upload-conflicts-card" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex-col gap-gutter-md">
+                        <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">rule</span> Needs your decision</h3>
+                        <p class="font-body text-label-sm text-light-on-surface-variant">These already exist with a different value. Pick what to do with each before they're applied.</p>
+                        <div id="upload-conflicts-list" class="flex flex-col gap-gutter-sm"></div>
+                    </div>
+                </div>
+
+                <div id="panel-lisanly-words" class="hidden flex-col gap-gutter-lg">
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+                        <div class="flex items-center justify-between flex-wrap gap-gutter-sm">
+                            <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">spellcheck</span> Most-flagged words</h3>
+                            <div class="flex items-center gap-gutter-sm">
+                                <input id="lisanly-words-search" type="text" placeholder="Search a word..." class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                                <select id="lisanly-words-type-filter" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                                    <option value="">All reasons</option>
+                                    <option value="spelling">Spelling (unknown word)</option>
+                                    <option value="style">House style</option>
+                                    <option value="form">Letter form</option>
+                                    <option value="hint">Arabic hint</option>
+                                    <option value="english">English word</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p class="font-body text-label-sm text-light-on-surface-variant">Words Lisanly's checker flags most often, by how many times they've come up and why. This shows what people are hitting, not whether they accepted a suggestion - that isn't tracked.</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full font-body text-body-md">
+                                <thead>
+                                    <tr class="text-left text-label-sm text-light-on-surface-variant border-b border-light-outline-variant">
+                                        <th class="py-gutter-xs pr-gutter-sm">Word</th>
+                                        <th class="py-gutter-xs pr-gutter-sm">Reason</th>
+                                        <th class="py-gutter-xs pr-gutter-sm text-right">Times flagged</th>
+                                        <th class="py-gutter-xs pr-gutter-sm">Last seen</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lisanly-words-rows"></tbody>
+                            </table>
+                        </div>
+                        <div id="lisanly-words-empty-msg" class="hidden flex-col items-center text-center font-body text-body-md text-light-on-surface-variant py-14 gap-gutter-sm">
+                            <span class="material-symbols-outlined text-headline-lg text-light-outline-variant" aria-hidden="true">check_circle</span>
+                            <span>No flagged words yet.</span>
+                        </div>
+                        <p id="lisanly-words-error-msg" class="hidden text-center font-body text-body-md text-light-error py-gutter-md"></p>
                     </div>
                 </div>
 
@@ -461,6 +581,9 @@ globalThis.tailwind.config = {
         if (activeTab === 'suggestions') return loadSuggestions();
         else if (activeTab === 'handwriting') return loadHandwritingSamples();
         else if (activeTab === 'feedback') return loadFeedback();
+        else if (activeTab === 'health') return loadToolHealth();
+        else if (activeTab === 'upload') return loadUploadTargets();
+        else if (activeTab === 'lisanly-words') return loadLisanlyWords();
         else return loadUsageStats();
     }
 
@@ -469,6 +592,9 @@ globalThis.tailwind.config = {
         handwriting: { title: 'Handwriting Samples', subtitle: 'Review submitted handwriting transcriptions' },
         feedback: { title: 'Feedback', subtitle: 'Ideas and opinions people left about the tools' },
         usage: { title: 'Usage Stats', subtitle: 'How the tools are being used, community-wide' },
+        health: { title: 'Tool Health', subtitle: 'Real-time errors and dependency status across every tool' },
+        upload: { title: 'Upload Content', subtitle: "Add corrections straight into a tool's database" },
+        'lisanly-words': { title: 'Lisanly Words', subtitle: "Which words Lisanly's checker flags most often" },
     };
 
     const STATUS_OPTIONS_BY_TAB = {
@@ -482,9 +608,13 @@ globalThis.tailwind.config = {
     const panelHandwriting = document.getElementById('panel-handwriting');
     const panelFeedback = document.getElementById('panel-feedback');
     const panelUsage = document.getElementById('panel-usage');
+    const panelHealth = document.getElementById('panel-health');
+    const panelUpload = document.getElementById('panel-upload');
+    const panelLisanlyWords = document.getElementById('panel-lisanly-words');
     const statusFilter = document.getElementById('status-filter');
     const overviewStrip = document.getElementById('overview-strip');
-    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage };
+    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords };
+    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words'];
 
     function activateTab(name) {
         activeTab = name;
@@ -498,8 +628,8 @@ globalThis.tailwind.config = {
             }
         });
         navLinks.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-        statusFilter.classList.toggle('hidden', name === 'usage');
-        overviewStrip.classList.toggle('hidden', name === 'usage');
+        statusFilter.classList.toggle('hidden', NO_STATUS_FILTER_TABS.includes(name));
+        overviewStrip.classList.toggle('hidden', NO_STATUS_FILTER_TABS.includes(name));
         if (STATUS_OPTIONS_BY_TAB[name]) {
             statusFilter.innerHTML = STATUS_OPTIONS_BY_TAB[name]
                 .map(([value, label], i) => `<option value="${value}"${i === 0 ? ' selected' : ''}>${label}</option>`)
@@ -514,16 +644,18 @@ globalThis.tailwind.config = {
 
     async function loadOverview() {
         try {
-            const [sugRes, hwRes, fbRes, usageRes] = await Promise.all([
+            const [sugRes, hwRes, fbRes, usageRes, errRes] = await Promise.all([
                 adminFetch('/api/admin/suggestions?status=pending'),
                 adminFetch('/api/admin/handwriting-samples?status=pending'),
                 adminFetch('/api/admin/feedback?status=new'),
                 adminFetch('/api/admin/usage-summary'),
+                adminFetch('/api/admin/errors'),
             ]);
             const sugData = await sugRes.json().catch(() => ({}));
             const hwData = await hwRes.json().catch(() => ({}));
             const fbData = await fbRes.json().catch(() => ({}));
             const usageData = await usageRes.json().catch(() => ({}));
+            const errData = await errRes.json().catch(() => ({}));
 
             const pendingSug = (sugData.suggestions || []).length;
             const pendingHw = (hwData.samples || []).length;
@@ -531,15 +663,18 @@ globalThis.tailwind.config = {
             const tools = usageData.tools || [];
             const totalEvents = tools.reduce((s, t) => s + t.events, 0);
             const totalPeople = tools.reduce((s, t) => s + t.unique_users, 0);
+            const openErrors = (errData.errors || []).length;
 
             setKpi('kpi-pending-suggestions', formatNumber(pendingSug));
             setKpi('kpi-pending-handwriting', formatNumber(pendingHw));
             setKpi('kpi-new-feedback', formatNumber(newFeedback));
             setKpi('kpi-total-uses', formatNumber(totalEvents));
             setKpi('kpi-total-people', formatNumber(totalPeople));
+            setKpi('kpi-open-errors', formatNumber(openErrors));
             setBadge('badge-suggestions', pendingSug);
             setBadge('badge-handwriting', pendingHw);
             setBadge('badge-feedback', newFeedback);
+            setBadge('badge-health', openErrors);
         } catch (e) {
             // Overview is best-effort; a failure here shouldn't block the active tab.
         }
@@ -1117,6 +1252,367 @@ globalThis.tailwind.config = {
             errorEl.classList.remove('hidden');
         }
     }
+
+    document.getElementById('errors-show-resolved').addEventListener('change', loadToolHealth);
+    document.getElementById('errors-tool-filter').addEventListener('change', loadToolHealth);
+    document.getElementById('btn-resolve-all-errors').addEventListener('click', resolveAllErrors);
+
+    async function loadToolHealth() {
+        await Promise.all([loadSystemHealth(), loadErrorsList()]);
+    }
+
+    async function loadSystemHealth() {
+        const el = document.getElementById('dependency-cards');
+        el.innerHTML = '<div class="skeleton rounded-md h-16"></div><div class="skeleton rounded-md h-16"></div><div class="skeleton rounded-md h-16"></div>';
+        try {
+            const res = await adminFetch('/api/admin/system-health');
+            const data = await res.json();
+            if (!res.ok) { el.innerHTML = `<p class="font-body text-body-md text-light-error">${escapeHtml(data.detail || 'Request failed.')}</p>`; return; }
+            const deps = data.dependencies || {};
+            el.innerHTML = '';
+            Object.values(deps).forEach(dep => {
+                const card = document.createElement('div');
+                card.className = `rounded-sm border p-gutter-sm flex items-center gap-gutter-sm ${dep.ok ? 'bg-light-primary/5 border-light-primary/20' : 'bg-light-error-container/30 border-light-error-container'}`;
+                card.innerHTML = `
+                    <span class="material-symbols-outlined text-title-md ${dep.ok ? 'text-light-primary' : 'text-light-error'}" aria-hidden="true">${dep.ok ? 'check_circle' : 'error'}</span>
+                    <div class="min-w-0">
+                        <div class="font-body text-label-lg text-light-on-surface truncate">${escapeHtml(dep.label)}</div>
+                        <div class="font-body text-label-sm text-light-on-surface-variant truncate">${dep.ok ? `Up &middot; ${dep.latency_ms}ms` : escapeHtml(dep.error || 'Down')}</div>
+                    </div>
+                `;
+                el.appendChild(card);
+            });
+        } catch (e) {
+            el.innerHTML = `<p class="font-body text-body-md text-light-error">${escapeHtml(e.message || 'Network error.')}</p>`;
+        }
+    }
+
+    async function loadErrorsList() {
+        const listEl = document.getElementById('errors-list');
+        const emptyEl = document.getElementById('errors-empty-msg');
+        const errorEl = document.getElementById('errors-error-msg');
+        const toolFilterEl = document.getElementById('errors-tool-filter');
+        const showResolved = document.getElementById('errors-show-resolved').checked;
+        listEl.innerHTML = '';
+        emptyEl.classList.add('hidden');
+        emptyEl.classList.remove('flex');
+        errorEl.classList.add('hidden');
+
+        const params = new URLSearchParams();
+        if (toolFilterEl.value) params.set('tool', toolFilterEl.value);
+        if (showResolved) params.set('resolved', 'true');
+
+        try {
+            const res = await adminFetch(`/api/admin/errors?${params.toString()}`);
+            const data = await res.json();
+            if (!res.ok) {
+                errorEl.textContent = data.detail || 'Request failed.';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            const errors = data.errors || [];
+            const counts = data.counts_by_tool || {};
+
+            const currentValue = toolFilterEl.value;
+            const toolOptions = Object.keys(TOOL_DISPLAY_NAMES_FOR_ERRORS).filter(t => counts[t] || t === currentValue);
+            toolFilterEl.innerHTML = '<option value="">All tools</option>' + toolOptions
+                .map(t => `<option value="${t}"${t === currentValue ? ' selected' : ''}>${escapeHtml(TOOL_DISPLAY_NAMES_FOR_ERRORS[t] || t)}${counts[t] ? ` (${counts[t]})` : ''}</option>`)
+                .join('');
+
+            if (errors.length === 0) {
+                emptyEl.classList.remove('hidden');
+                emptyEl.classList.add('flex');
+                return;
+            }
+            errors.forEach(err => renderErrorCard(listEl, err));
+        } catch (e) {
+            errorEl.textContent = e.message || 'Network error.';
+            errorEl.classList.remove('hidden');
+        }
+    }
+
+    // A small local copy, independent from TOOL_DISPLAY_NAMES (which the
+    // backend sends on usage rows) so the tool filter still shows every
+    // known tool name even before any error has ever been logged for it.
+    const TOOL_DISPLAY_NAMES_FOR_ERRORS = {
+        converter: 'Document & OCR Converter', doubletap: 'Double-Tap Letter Fix', awraq: 'Awraq Booklet Converter',
+        office: 'PDF & Office Converter', pagination: 'Insert Page Numbers', phonetic: 'Phonetic Typing',
+        lisanly: 'Lisanly', general: 'General', other: 'Other',
+    };
+
+    function renderErrorCard(listEl, err) {
+        const card = document.createElement('div');
+        card.className = 'border rounded-sm p-gutter-sm flex flex-col gap-gutter-xs fade-in ' + (err.resolved ? 'bg-light-surface-container border-light-outline-variant opacity-70' : 'bg-light-error-container/20 border-light-error-container');
+        card.dataset.id = err.id;
+        card.innerHTML = `
+            <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+                <div class="flex items-center gap-gutter-xs font-body text-label-sm">
+                    <span class="px-gutter-xs py-0.5 rounded-sm bg-light-primary/10 text-light-primary font-bold">${escapeHtml(err.display_name || err.tool)}</span>
+                    <span class="text-light-on-surface-variant">${timeAgo(err.created_at)}</span>
+                    ${err.path ? `<span class="font-mono text-light-on-surface-variant">${escapeHtml(err.path)}</span>` : ''}
+                </div>
+                ${err.resolved
+                    ? `<span class="font-body text-label-sm text-light-on-surface-variant inline-flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span> Resolved</span>`
+                    : `<button class="btn-resolve-error shrink-0 px-gutter-md py-0.5 rounded-sm bg-light-primary hover:bg-light-primary-container text-light-on-primary font-body text-label-sm" data-id="${err.id}">Resolve</button>`}
+            </div>
+            <div class="font-mono text-mono-md text-light-on-surface break-words">${escapeHtml(err.message)}</div>
+        `;
+        card.querySelector('.btn-resolve-error')?.addEventListener('click', () => resolveError(err.id, card));
+        listEl.appendChild(card);
+    }
+
+    async function resolveError(id, card) {
+        try {
+            const res = await adminFetch(`/api/admin/errors/${id}/resolve`, { method: 'POST' });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                if (document.getElementById('errors-show-resolved').checked) {
+                    loadErrorsList();
+                } else {
+                    card.remove();
+                    const listEl = document.getElementById('errors-list');
+                    if (!listEl.children.length) {
+                        document.getElementById('errors-empty-msg').classList.remove('hidden');
+                        document.getElementById('errors-empty-msg').classList.add('flex');
+                    }
+                }
+                loadOverview();
+            }
+        } catch (e) { /* best-effort */ }
+    }
+
+    async function resolveAllErrors() {
+        const toolFilterEl = document.getElementById('errors-tool-filter');
+        try {
+            const res = await adminFetch('/api/admin/errors/resolve-all' + (toolFilterEl.value ? `?tool=${encodeURIComponent(toolFilterEl.value)}` : ''), { method: 'POST' });
+            if (res.ok) {
+                loadErrorsList();
+                loadOverview();
+            }
+        } catch (e) { /* best-effort */ }
+    }
+
+    // Populated from /api/admin/upload/targets so a new preset only needs
+    // adding on the server, not here too. Keyed the same way the <select>'s
+    // option values are: "rules:<preset>" (Converter/Phonetic, same table),
+    // "lisanly-house-style" and "lisanly-words" (Lisanly's own database).
+    let UPLOAD_TARGETS = {};
+
+    async function loadUploadTargets() {
+        const selectEl = document.getElementById('upload-target');
+        try {
+            const res = await adminFetch('/api/admin/upload/targets');
+            const data = await res.json();
+            if (!res.ok) return;
+            UPLOAD_TARGETS = {};
+            const options = [];
+            Object.entries(data.rule_presets || {}).forEach(([preset, label]) => {
+                const value = 'rules:' + preset;
+                UPLOAD_TARGETS[value] = {
+                    kind: 'rules', preset, label,
+                    hint: "One correction per line: wrong<TAB>right (or wrong,right). Example line: \u0628\u0647\u0648\u062a,\u06af\u06be\u0646\u0648",
+                };
+                options.push(`<option value="${value}">${escapeHtml(label)}</option>`);
+            });
+            if (data.lisanly_configured) {
+                UPLOAD_TARGETS['lisanly-house-style'] = {
+                    kind: 'lisanly-house-style', label: 'Lisanly: Dictionary spelling corrections',
+                    hint: 'One correction per line: old spelling<TAB>current spelling (or old,current).',
+                };
+                options.push(`<option value="lisanly-house-style">Lisanly: Dictionary spelling corrections</option>`);
+                UPLOAD_TARGETS['lisanly-words'] = {
+                    kind: 'lisanly-words', label: 'Lisanly: New vocabulary',
+                    hint: 'One word per line. Optionally word<TAB>frequency (defaults to 1). New words only - no conflicts to resolve here.',
+                };
+                options.push(`<option value="lisanly-words">Lisanly: New vocabulary</option>`);
+            }
+            selectEl.innerHTML = options.join('');
+            updateUploadFormatHint();
+        } catch (e) { /* best-effort */ }
+    }
+
+    function updateUploadFormatHint() {
+        const target = UPLOAD_TARGETS[document.getElementById('upload-target').value];
+        document.getElementById('upload-format-hint').textContent = target ? target.hint : '';
+    }
+    document.getElementById('upload-target').addEventListener('change', updateUploadFormatHint);
+
+    document.getElementById('btn-upload-content').addEventListener('click', uploadContent);
+
+    async function uploadContent() {
+        const statusEl = document.getElementById('upload-status-msg');
+        const conflictsCard = document.getElementById('upload-conflicts-card');
+        const conflictsList = document.getElementById('upload-conflicts-list');
+        const fileInput = document.getElementById('upload-file-input');
+        const targetValue = document.getElementById('upload-target').value;
+        const target = UPLOAD_TARGETS[targetValue];
+        const btn = document.getElementById('btn-upload-content');
+
+        statusEl.classList.add('hidden');
+        conflictsCard.classList.add('hidden');
+        conflictsCard.classList.remove('flex');
+        conflictsList.innerHTML = '';
+
+        if (!target) { return; }
+        const file = fileInput.files[0];
+        if (!file) {
+            statusEl.textContent = 'Choose a file first.';
+            statusEl.className = 'font-body text-label-sm text-light-error';
+            statusEl.classList.remove('hidden');
+            return;
+        }
+
+        const endpoint = target.kind === 'rules' ? '/api/admin/upload/rules'
+            : target.kind === 'lisanly-house-style' ? '/api/admin/upload/lisanly-house-style'
+            : '/api/admin/upload/lisanly-words';
+
+        const form = new FormData();
+        form.append('file', file);
+        if (target.kind === 'rules') form.append('preset', target.preset);
+
+        btn.disabled = true;
+        try {
+            const res = await adminFetch(endpoint, { method: 'POST', body: form });
+            const data = await res.json();
+            if (!res.ok) {
+                statusEl.textContent = data.detail || 'Upload failed.';
+                statusEl.className = 'font-body text-label-sm text-light-error';
+                statusEl.classList.remove('hidden');
+                return;
+            }
+            const conflicts = data.conflicts || [];
+            statusEl.textContent = `${formatNumber(data.added)} added immediately.` +
+                (conflicts.length ? ` ${formatNumber(conflicts.length)} need your decision below.` : '') +
+                (data.submitted != null ? ` (${formatNumber(data.submitted)} lines read.)` : '');
+            statusEl.className = 'font-body text-label-sm text-light-primary';
+            statusEl.classList.remove('hidden');
+            fileInput.value = '';
+
+            if (conflicts.length) {
+                conflictsCard.classList.remove('hidden');
+                conflictsCard.classList.add('flex');
+                conflicts.forEach(c => renderUploadConflictCard(conflictsList, target, c));
+            }
+        } catch (e) {
+            statusEl.textContent = e.message || 'Network error.';
+            statusEl.className = 'font-body text-label-sm text-light-error';
+            statusEl.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function renderUploadConflictCard(listEl, target, c) {
+        const card = document.createElement('div');
+        card.className = 'border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-sm fade-in';
+
+        if (target.kind === 'rules') {
+            const existingText = c.existing.map(e => `${escapeHtml(e.target_pattern)} (${escapeHtml(e.trust_level)})`).join(', ');
+            card.innerHTML = `
+                <div class="font-mono text-mono-md text-light-on-surface">source: <span class="font-bold">${escapeHtml(c.source_pattern)}</span></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm font-body text-label-sm">
+                    <div class="bg-light-surface-container rounded-sm p-gutter-sm"><div class="text-light-on-surface-variant">Already in the database</div><div class="font-mono text-light-on-surface">${existingText}</div></div>
+                    <div class="bg-light-primary/5 rounded-sm p-gutter-sm"><div class="text-light-on-surface-variant">You just uploaded</div><div class="font-mono text-light-on-surface">${escapeHtml(c.incoming_target)}</div></div>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                    <button class="btn-conflict-action px-gutter-md py-gutter-xs rounded-sm bg-light-primary hover:bg-light-primary-container text-light-on-primary font-body text-label-sm" data-action="replace">Replace</button>
+                    <button class="btn-conflict-action px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface font-body text-label-sm" data-action="keep_both">Keep both</button>
+                    <button class="btn-conflict-action px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface-variant font-body text-label-sm" data-action="skip">Skip</button>
+                </div>
+            `;
+        } else {
+            card.innerHTML = `
+                <div class="font-mono text-mono-md text-light-on-surface">word: <span class="font-bold">${escapeHtml(c.old_form)}</span></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm font-body text-label-sm">
+                    <div class="bg-light-surface-container rounded-sm p-gutter-sm"><div class="text-light-on-surface-variant">Already in the database</div><div class="font-mono text-light-on-surface">${escapeHtml(c.existing_new_form)}</div></div>
+                    <div class="bg-light-primary/5 rounded-sm p-gutter-sm"><div class="text-light-on-surface-variant">You just uploaded</div><div class="font-mono text-light-on-surface">${escapeHtml(c.incoming_new_form)}</div></div>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                    <button class="btn-conflict-action px-gutter-md py-gutter-xs rounded-sm bg-light-primary hover:bg-light-primary-container text-light-on-primary font-body text-label-sm" data-action="replace">Replace</button>
+                    <button class="btn-conflict-action px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface-variant font-body text-label-sm" data-action="skip">Skip</button>
+                </div>
+            `;
+        }
+
+        card.querySelectorAll('.btn-conflict-action').forEach(btn => {
+            btn.addEventListener('click', () => resolveUploadConflict(target, c, btn.dataset.action, card));
+        });
+        listEl.appendChild(card);
+    }
+
+    async function resolveUploadConflict(target, c, action, card) {
+        const endpoint = target.kind === 'rules' ? '/api/admin/upload/rules/resolve-conflict' : '/api/admin/upload/lisanly-house-style/resolve-conflict';
+        const payload = target.kind === 'rules'
+            ? { preset: target.preset, source_pattern: c.source_pattern, target_pattern: c.incoming_target, action }
+            : { old_form: c.old_form, new_form: c.incoming_new_form, action };
+        try {
+            const res = await adminFetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (res.ok) {
+                card.remove();
+                const listEl = document.getElementById('upload-conflicts-list');
+                if (!listEl.children.length) {
+                    document.getElementById('upload-conflicts-card').classList.add('hidden');
+                    document.getElementById('upload-conflicts-card').classList.remove('flex');
+                }
+            }
+        } catch (e) { /* best-effort */ }
+    }
+
+    const LISANLY_ISSUE_LABELS = { spelling: 'Spelling (unknown word)', style: 'House style', form: 'Letter form', hint: 'Arabic hint', english: 'English word' };
+    let lisanlyWordsAll = [];
+
+    async function loadLisanlyWords() {
+        const rowsEl = document.getElementById('lisanly-words-rows');
+        const emptyEl = document.getElementById('lisanly-words-empty-msg');
+        const errorEl = document.getElementById('lisanly-words-error-msg');
+        emptyEl.classList.add('hidden');
+        emptyEl.classList.remove('flex');
+        errorEl.classList.add('hidden');
+        try {
+            const res = await adminFetch('/api/admin/lisanly-words');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Failed to load.');
+            lisanlyWordsAll = data.words || [];
+            renderLisanlyWordsTable();
+        } catch (e) {
+            rowsEl.innerHTML = '';
+            errorEl.textContent = e.message || 'Could not load the word report.';
+            errorEl.classList.remove('hidden');
+        }
+    }
+
+    function renderLisanlyWordsTable() {
+        const rowsEl = document.getElementById('lisanly-words-rows');
+        const emptyEl = document.getElementById('lisanly-words-empty-msg');
+        const typeFilter = document.getElementById('lisanly-words-type-filter').value;
+        const search = document.getElementById('lisanly-words-search').value.trim().toLowerCase();
+
+        const filtered = lisanlyWordsAll.filter(w =>
+            (!typeFilter || w.issue_type === typeFilter) &&
+            (!search || w.word.toLowerCase().includes(search))
+        );
+
+        if (!filtered.length) {
+            rowsEl.innerHTML = '';
+            emptyEl.classList.remove('hidden');
+            emptyEl.classList.add('flex');
+            return;
+        }
+        emptyEl.classList.add('hidden');
+        emptyEl.classList.remove('flex');
+
+        rowsEl.innerHTML = filtered.map(w => `
+            <tr class="border-b border-light-outline-variant/50">
+                <td class="py-gutter-xs pr-gutter-sm font-mono text-light-on-surface">${escapeHtml(w.word)}</td>
+                <td class="py-gutter-xs pr-gutter-sm text-light-on-surface-variant">${escapeHtml(LISANLY_ISSUE_LABELS[w.issue_type] || w.issue_type)}</td>
+                <td class="py-gutter-xs pr-gutter-sm text-right font-mono tabular-nums text-light-on-surface">${formatNumber(w.flagged_count)}</td>
+                <td class="py-gutter-xs pr-gutter-sm text-light-on-surface-variant">${escapeHtml(timeAgo(w.last_seen))}</td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('lisanly-words-search').addEventListener('input', renderLisanlyWordsTable);
+    document.getElementById('lisanly-words-type-filter').addEventListener('change', renderLisanlyWordsTable);
 
     function countryCodeToFlag(code) {
         if (!code || code.length !== 2) return '';

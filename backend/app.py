@@ -13,11 +13,13 @@ import re
 import time
 import uuid
 import requests
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Response, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exception_handlers import http_exception_handler as _default_http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
 from backend.converter_engine import convert_text, PRESETS, ALKANZ_NORMAL_RULES
@@ -30,6 +32,7 @@ from backend.paginator import add_page_numbers_any, SUPPORTED_EXTENSIONS as PAGI
 from backend import db
 from backend import geoip
 from backend import phonetic_engine
+from backend import lisanly_db
 
 app = FastAPI(
     title="Lisan al Dawat Alkanz Unicode Document Converter",
@@ -100,6 +103,54 @@ def require_admin(request_token: Optional[str]):
         raise HTTPException(status_code=503, detail="Admin login is not configured on this server.")
     if not request_token or not verify_session_token(request_token):
         raise HTTPException(status_code=401, detail="Please log in again.")
+
+
+# Path prefixes used to attribute an error to a tool for the admin "Tool
+# Health" panel. Order matters: more specific prefixes (e.g. /api/awraq)
+# must come before a generic one that would otherwise swallow them, though
+# none of these actually collide today. /api/convert and /api/export-docx*
+# are shared by the Converter and Double-Tap pages (see frontend/js/doubletap.js),
+# so those two are disambiguated by Referer below instead of by path alone.
+_ERROR_TOOL_PATH_PREFIXES = [
+    ("/api/awraq", "awraq"),
+    ("/api/office", "office"),
+    ("/api/add-page-numbers", "pagination"),
+    ("/api/phonetic", "phonetic"),
+    ("/api/lisanly", "lisanly"),
+    ("/api/suggestions", "converter"),
+    ("/api/rules/community", "converter"),
+    ("/api/handwriting-samples", "converter"),
+    ("/api/fonts", "converter"),
+    ("/api/upload-font", "converter"),
+    ("/api/sample", "converter"),
+    ("/api/feedback", "general"),
+]
+
+
+def _infer_error_tool(request: Request) -> str:
+    path = request.url.path
+    if path.startswith("/api/convert") or path.startswith("/api/export-docx"):
+        referer = (request.headers.get("referer") or "").lower()
+        return "doubletap" if "/doubletap" in referer else "converter"
+    for prefix, tool in _ERROR_TOOL_PATH_PREFIXES:
+        if path.startswith(prefix):
+            return tool
+    return "other"
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _logged_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    # Only genuine server-side failures (5xx) are "problems" for the admin
+    # panel - a 400/401/404 is normal, expected request handling, not a bug.
+    if exc.status_code >= 500:
+        db.log_error(_infer_error_tool(request), str(exc.detail), path=request.url.path)
+    return await _default_http_exception_handler(request, exc)
+
+
+@app.exception_handler(Exception)
+async def _logged_unhandled_exception_handler(request: Request, exc: Exception):
+    db.log_error(_infer_error_tool(request), str(exc), path=request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
 
 
 USAGE_SALT = os.environ.get("LSD_USAGE_SALT", "lsd-ocr-usage-salt-v1")
@@ -311,6 +362,52 @@ async def internal_log_usage(req: InternalLogUsageRequest, request: Request):
     return JSONResponse(content={"success": True})
 
 
+class InternalLogErrorRequest(BaseModel):
+    tool: str
+    message: str
+    detail: Optional[str] = None
+    path: Optional[str] = None
+
+
+@app.post("/api/internal/log-error")
+async def internal_log_error(req: InternalLogErrorRequest):
+    """Lets the Lisanly Node.js functions (api/lisanly-*.cjs - a separate
+    runtime with no access to db.log_error directly) feed into the same
+    error_log table every other tool's failures land in, so the admin "Tool
+    Health" panel shows one list of problems across the whole site, not
+    "everything except Lisanly". Same fixed-allowlist reasoning as
+    /api/internal/log-usage above."""
+    if req.tool not in _INTERNAL_LOG_USAGE_TOOLS:
+        raise HTTPException(status_code=400, detail="Unknown tool for error logging.")
+    db.log_error(req.tool, req.message, detail=req.detail, path=req.path)
+    return JSONResponse(content={"success": True})
+
+
+class LisanlyWordEntry(BaseModel):
+    word: str
+    issue_type: str
+    count: int = 1
+
+
+class InternalLogLisanlyWordsRequest(BaseModel):
+    entries: List[LisanlyWordEntry]
+
+
+@app.post("/api/internal/log-lisanly-words")
+async def internal_log_lisanly_words(req: InternalLogLisanlyWordsRequest):
+    """Lets api/lisanly-check.cjs (a separate runtime, no direct DB access to
+    this site's database) report which words its checker flagged on each
+    check - just the word, its issue type (spelling/style/form/hint), and how
+    many times it came up in that one call - so the admin "Lisanly Words"
+    report can show which words people most often get flagged on. Capped at
+    300 distinct entries per call: a single paste can only flag so many
+    distinct words, and this is a fixed-shape logging endpoint, not a
+    general-purpose write API."""
+    entries = req.entries[:300]
+    db.log_lisanly_word_lookups([(e.word[:200], e.issue_type[:50], max(1, e.count)) for e in entries])
+    return JSONResponse(content={"success": True})
+
+
 class FeedbackRequest(BaseModel):
     tool: str
     message: str
@@ -493,6 +590,236 @@ async def admin_blob_health(x_admin_token: Optional[str] = Header(default=None))
     latest["stale"] = hours_since > 50
     latest["hours_since"] = round(hours_since, 1)
     return JSONResponse(content={"success": True, "latest": latest})
+
+
+@app.get("/api/admin/errors")
+async def admin_list_errors(tool: Optional[str] = None, resolved: bool = False, x_admin_token: Optional[str] = Header(default=None)):
+    """Feeds the admin "Tool Health" panel: every 5xx/unhandled error across
+    every tool (logged automatically by the exception handlers above, or
+    forwarded from the Lisanly Node functions via /api/internal/log-error),
+    so a problem shows up here instead of needing someone to notice it first."""
+    require_admin(x_admin_token)
+    errors = db.get_recent_errors(tool=tool, unresolved_only=not resolved)
+    for row in errors:
+        row["display_name"] = TOOL_DISPLAY_NAMES.get(row["tool"], row["tool"])
+    counts = db.get_error_counts(unresolved_only=True)
+    return JSONResponse(content={"success": True, "errors": errors, "counts_by_tool": counts})
+
+
+@app.post("/api/admin/errors/{error_id}/resolve")
+async def admin_resolve_error(error_id: int, x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    if not db.mark_error_resolved(error_id):
+        raise HTTPException(status_code=404, detail="Error not found, or already resolved.")
+    return JSONResponse(content={"success": True})
+
+
+@app.post("/api/admin/errors/resolve-all")
+async def admin_resolve_all_errors(tool: Optional[str] = None, x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    n = db.mark_all_errors_resolved(tool=tool)
+    return JSONResponse(content={"success": True, "resolved": n})
+
+
+@app.get("/api/admin/system-health")
+async def admin_system_health(x_admin_token: Optional[str] = Header(default=None)):
+    """Live up/down + latency check for the external services every tool
+    depends on, so an outage shows up here instead of needing someone to
+    notice silent failures tool-by-tool first."""
+    require_admin(x_admin_token)
+    deps: Dict[str, Dict[str, Any]] = {}
+
+    t0 = time.monotonic()
+    ok, err = db.ping()
+    deps["main_database"] = {
+        "label": "Main database (Turso)", "ok": ok, "error": err,
+        "latency_ms": round((time.monotonic() - t0) * 1000) if ok else None,
+    }
+
+    t0 = time.monotonic()
+    ok, err = lisanly_db.ping()
+    deps["lisanly_database"] = {
+        "label": "Lisanly database (Turso)", "ok": ok, "error": err,
+        "latency_ms": round((time.monotonic() - t0) * 1000) if ok else None,
+    }
+
+    if not os.environ.get("BLOB_READ_WRITE_TOKEN"):
+        deps["blob_storage"] = {"label": "File storage (Vercel Blob)", "ok": False, "error": "Not configured", "latency_ms": None}
+    else:
+        t0 = time.monotonic()
+        try:
+            from vercel import blob as vercel_blob
+            async for _ in vercel_blob.query_blobs(page_size=1):
+                break
+            deps["blob_storage"] = {"label": "File storage (Vercel Blob)", "ok": True, "error": None, "latency_ms": round((time.monotonic() - t0) * 1000)}
+        except Exception as e:
+            deps["blob_storage"] = {"label": "File storage (Vercel Blob)", "ok": False, "error": str(e), "latency_ms": None}
+
+    return JSONResponse(content={"success": True, "dependencies": deps})
+
+
+# Rule-table targets an admin can upload corrections into through the same
+# upload+conflict-review mechanism: Converter's legacy-font correction
+# presets and Phonetic's two typing directions all live in the one
+# approved_rules table (see db.py), just under a different preset value.
+UPLOAD_RULE_PRESETS = {
+    "alkanz_normal": "Converter: Alkanz Normal",
+    "alkanz_urdu": "Converter: Alkanz Urdu",
+    "kanzmarjan": "Converter: Kanzmarjan Normal",
+    "amiri_urdu": "Converter: Amiri Urdu",
+    "doubletap": "Converter: Double-Tap Letter Fix",
+    "phonetic_forward": "Phonetic Typing: English to LSD",
+    "phonetic_reverse": "Phonetic Typing: LSD to English",
+}
+
+
+def _parse_pair_upload(raw: bytes) -> List[Tuple[str, str]]:
+    """Parses an uploaded correction-rules file: one rule per line, written
+    as 'wrong<TAB>right' or 'wrong,right'. Blank lines and lines starting
+    with # are ignored. Deliberately simple and non-AI, like the rest of
+    this project: an admin writes the exact pairs they mean, nothing is
+    guessed from free-form prose."""
+    text = raw.decode("utf-8-sig", errors="replace")
+    pairs: List[Tuple[str, str]] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t", 1) if "\t" in line else line.split(",", 1) if "," in line else None
+        if not parts or len(parts) != 2:
+            continue
+        a, b = parts[0].strip(), parts[1].strip()
+        if a and b:
+            pairs.append((a, b))
+    return pairs
+
+
+@app.get("/api/admin/upload/targets")
+async def admin_upload_targets(x_admin_token: Optional[str] = Header(default=None)):
+    """Lists what an admin can upload corrections into, for the upload form -
+    kept server-side so a new preset only needs adding here, not in two places."""
+    require_admin(x_admin_token)
+    return JSONResponse(content={
+        "success": True,
+        "rule_presets": UPLOAD_RULE_PRESETS,
+        "lisanly_configured": lisanly_db.is_configured(),
+    })
+
+
+@app.post("/api/admin/upload/rules")
+async def admin_upload_rules(preset: str = Form(...), file: UploadFile = File(...), x_admin_token: Optional[str] = Header(default=None)):
+    """Bulk-adds Converter or Phonetic correction rules from an uploaded
+    file. New (source, target) pairs go live immediately (admin uploads are
+    trusted, same as an approved suggestion); a pair whose source already
+    maps to a different target comes back as a conflict for the admin to
+    resolve explicitly (see /resolve-conflict below) rather than being
+    silently overwritten or dropped."""
+    require_admin(x_admin_token)
+    if preset not in UPLOAD_RULE_PRESETS:
+        raise HTTPException(status_code=400, detail="Unknown preset.")
+    raw = await file.read()
+    pairs = _parse_pair_upload(raw)
+    if not pairs:
+        raise HTTPException(status_code=400, detail="No rules found. Use one 'wrong -> right' pair per line, separated by a tab or comma.")
+    result = db.bulk_check_rule_conflicts(preset, pairs)
+    added = db.bulk_insert_approved_rules(preset, result["new"]) if result["new"] else 0
+    return JSONResponse(content={"success": True, "added": added, "conflicts": result["conflicts"], "preset": preset})
+
+
+class ResolveRuleConflictRequest(BaseModel):
+    preset: str
+    source_pattern: str
+    target_pattern: str
+    action: str  # replace | keep_both | skip
+
+
+@app.post("/api/admin/upload/rules/resolve-conflict")
+async def admin_resolve_rule_conflict(req: ResolveRuleConflictRequest, x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    if req.preset not in UPLOAD_RULE_PRESETS:
+        raise HTTPException(status_code=400, detail="Unknown preset.")
+    if req.action not in ("replace", "keep_both", "skip"):
+        raise HTTPException(status_code=400, detail="Invalid action.")
+    ok = db.resolve_rule_conflict(req.preset, req.source_pattern, req.target_pattern, req.action)
+    return JSONResponse(content={"success": ok})
+
+
+@app.post("/api/admin/upload/lisanly-house-style")
+async def admin_upload_lisanly_house_style(file: UploadFile = File(...), x_admin_token: Optional[str] = Header(default=None)):
+    """Bulk-adds Lisanly dictionary corrections (old spelling -> current
+    spelling) straight into Lisanly's own, separate Turso database. Lisanly's
+    checker (api/lisanly-check.cjs) reloads this table itself within an hour
+    of any change, with no code deploy needed - see that file's TTL."""
+    require_admin(x_admin_token)
+    if not lisanly_db.is_configured():
+        raise HTTPException(status_code=503, detail="Lisanly's database is not configured on this server.")
+    raw = await file.read()
+    pairs = _parse_pair_upload(raw)
+    if not pairs:
+        raise HTTPException(status_code=400, detail="No corrections found. Use one 'old spelling -> current spelling' pair per line, separated by a tab or comma.")
+    result = lisanly_db.check_house_style_conflicts(pairs)
+    added = lisanly_db.bulk_insert_house_style(result["new"]) if result["new"] else 0
+    return JSONResponse(content={"success": True, "added": added, "conflicts": result["conflicts"]})
+
+
+class ResolveHouseStyleConflictRequest(BaseModel):
+    old_form: str
+    new_form: str
+    action: str  # replace | skip
+
+
+@app.post("/api/admin/upload/lisanly-house-style/resolve-conflict")
+async def admin_resolve_lisanly_house_style_conflict(req: ResolveHouseStyleConflictRequest, x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    if req.action not in ("replace", "skip"):
+        raise HTTPException(status_code=400, detail="Invalid action.")
+    if not lisanly_db.is_configured():
+        raise HTTPException(status_code=503, detail="Lisanly's database is not configured on this server.")
+    ok = lisanly_db.resolve_house_style_conflict(req.old_form, req.new_form, req.action)
+    return JSONResponse(content={"success": ok})
+
+
+@app.post("/api/admin/upload/lisanly-words")
+async def admin_upload_lisanly_words(file: UploadFile = File(...), x_admin_token: Optional[str] = Header(default=None)):
+    """Bulk-adds new vocabulary to Lisanly's word list (one word per line,
+    optionally 'word<TAB>frequency'). An already-known word is left as is -
+    there is no single 'correct' frequency to fight over, so unlike
+    house_style above this never produces a conflict to resolve."""
+    require_admin(x_admin_token)
+    if not lisanly_db.is_configured():
+        raise HTTPException(status_code=503, detail="Lisanly's database is not configured on this server.")
+    raw = await file.read()
+    text = raw.decode("utf-8-sig", errors="replace")
+    words: List[Tuple[str, int]] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "\t" in line:
+            w, _, f = line.partition("\t")
+            try:
+                freq = int(f.strip())
+            except ValueError:
+                freq = 1
+        else:
+            w, freq = line, 1
+        w = w.strip()
+        if w:
+            words.append((w, freq))
+    if not words:
+        raise HTTPException(status_code=400, detail="No words found. One word per line, optionally 'word<TAB>frequency'.")
+    added = lisanly_db.bulk_insert_words(words)
+    return JSONResponse(content={"success": True, "added": added, "submitted": len(words)})
+
+
+@app.get("/api/admin/lisanly-words")
+async def admin_lisanly_words(issue_type: Optional[str] = None, x_admin_token: Optional[str] = Header(default=None)):
+    """Which words Lisanly's checker flags most often, and why (spelling,
+    house-style, letter-form or Arabic hint) - not whether a visitor accepted
+    the suggestion, which this project deliberately does not track."""
+    require_admin(x_admin_token)
+    words = db.get_lisanly_word_report(issue_type=issue_type)
+    return JSONResponse(content={"success": True, "words": words})
 
 
 @app.get("/api/admin/usage-geo")

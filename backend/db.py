@@ -200,6 +200,27 @@ def init_schema() -> bool:
             error TEXT
         )
     """)
+    client.execute("""
+        CREATE TABLE IF NOT EXISTS error_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tool TEXT NOT NULL,
+            path TEXT,
+            message TEXT NOT NULL,
+            detail TEXT,
+            created_at TEXT NOT NULL,
+            resolved INTEGER NOT NULL DEFAULT 0,
+            resolved_at TEXT
+        )
+    """)
+    client.execute("""
+        CREATE TABLE IF NOT EXISTS lisanly_word_lookups (
+            word TEXT NOT NULL,
+            issue_type TEXT NOT NULL,
+            flagged_count INTEGER NOT NULL DEFAULT 0,
+            last_seen TEXT NOT NULL,
+            PRIMARY KEY (word, issue_type)
+        )
+    """)
     return True
 
 
@@ -937,6 +958,230 @@ def get_latest_blob_cleanup() -> Optional[Dict[str, Any]]:
         return None
     cols = ["ran_at", "deleted_previews", "deleted_pagination", "deleted_orphans", "store_bytes", "store_count", "error"]
     return dict(zip(cols, rs.rows[0]))
+
+
+def log_error(tool: str, message: str, detail: Optional[str] = None, path: Optional[str] = None) -> None:
+    """Records one error/problem for the admin "Tool Health" panel, so a
+    runaway failure in any tool shows up there instead of needing someone to
+    notice it first. Never raises: a logging failure here must never break
+    the request that triggered the error it's trying to record."""
+    client = _get_client()
+    if client is None:
+        return
+    try:
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        client.execute(
+            "INSERT INTO error_log (tool, path, message, detail, created_at) VALUES (?, ?, ?, ?, ?)",
+            [tool, path, str(message)[:2000], (str(detail)[:4000] if detail else None), now],
+        )
+    except Exception as e:
+        print(f"Error log failed (non-fatal): {e}")
+
+
+def get_recent_errors(tool: Optional[str] = None, unresolved_only: bool = True, limit: int = 300) -> List[Dict[str, Any]]:
+    client = _get_client()
+    if client is None:
+        return []
+    conds = []
+    args: List[Any] = []
+    if tool:
+        conds.append("tool = ?")
+        args.append(tool)
+    if unresolved_only:
+        conds.append("resolved = 0")
+    where = ("WHERE " + " AND ".join(conds)) if conds else ""
+    rs = client.execute(
+        f"SELECT id, tool, path, message, detail, created_at, resolved, resolved_at FROM error_log {where} "
+        "ORDER BY created_at DESC LIMIT ?",
+        args + [limit],
+    )
+    cols = ["id", "tool", "path", "message", "detail", "created_at", "resolved", "resolved_at"]
+    return [dict(zip(cols, row)) for row in rs.rows]
+
+
+def get_error_counts(unresolved_only: bool = True) -> Dict[str, int]:
+    """Unresolved-error count per tool, for a quick-glance grid on the admin panel."""
+    client = _get_client()
+    if client is None:
+        return {}
+    where = "WHERE resolved = 0" if unresolved_only else ""
+    rs = client.execute(f"SELECT tool, COUNT(*) FROM error_log {where} GROUP BY tool")
+    return {row[0]: row[1] for row in rs.rows}
+
+
+def mark_error_resolved(error_id: int) -> bool:
+    client = _get_client()
+    if client is None:
+        return False
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        rs = client.execute("UPDATE error_log SET resolved = 1, resolved_at = ? WHERE id = ? AND resolved = 0", [now, error_id])
+        return bool(rs.affected_row_count)
+    except Exception:
+        return False
+
+
+def mark_all_errors_resolved(tool: Optional[str] = None) -> int:
+    client = _get_client()
+    if client is None:
+        return 0
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        if tool:
+            rs = client.execute("UPDATE error_log SET resolved = 1, resolved_at = ? WHERE resolved = 0 AND tool = ?", [now, tool])
+        else:
+            rs = client.execute("UPDATE error_log SET resolved = 1, resolved_at = ? WHERE resolved = 0", [now])
+        return rs.affected_row_count or 0
+    except Exception:
+        return 0
+
+
+def bulk_check_rule_conflicts(preset: str, pairs: List[Tuple[str, str]]) -> Dict[str, Any]:
+    """For a batch of (source_pattern, target_pattern) pairs an admin is about
+    to upload into approved_rules under one preset (a Converter preset like
+    'alkanz_normal', or a Phonetic preset like 'phonetic_forward' - same
+    table, same conflict rules either way), splits them into pairs that can
+    go straight in (no existing row for that source, or an identical row
+    already there) and pairs that collide with an existing, different
+    target_pattern for the same source - the second group needs an admin
+    decision (see resolve_rule_conflict) rather than a silent overwrite."""
+    client = _get_client()
+    if client is None:
+        return {"new": [], "conflicts": []}
+    sources = list({s for s, _ in pairs})
+    existing: Dict[str, List[Tuple[str, str]]] = {}
+    if sources:
+        placeholders = ",".join("?" for _ in sources)
+        rs = client.execute(
+            f"SELECT source_pattern, target_pattern, trust_level FROM approved_rules "
+            f"WHERE preset = ? AND source_pattern IN ({placeholders})",
+            [preset] + sources,
+        )
+        for row in rs.rows:
+            existing.setdefault(row[0], []).append((row[1], row[2]))
+    new_pairs: List[Tuple[str, str]] = []
+    conflicts: List[Dict[str, Any]] = []
+    seen = set()
+    for source, target in pairs:
+        if (source, target) in seen:
+            continue
+        seen.add((source, target))
+        rows = existing.get(source, [])
+        if not rows:
+            new_pairs.append((source, target))
+        elif any(t == target for t, _ in rows):
+            continue  # already there verbatim, nothing to do
+        else:
+            conflicts.append({
+                "source_pattern": source, "incoming_target": target,
+                "existing": [{"target_pattern": t, "trust_level": lvl} for t, lvl in rows],
+            })
+    return {"new": new_pairs, "conflicts": conflicts}
+
+
+def bulk_insert_approved_rules(preset: str, pairs: List[Tuple[str, str]]) -> int:
+    client = _get_client()
+    if client is None:
+        return 0
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    n = 0
+    for source, target in pairs:
+        try:
+            client.execute(
+                "INSERT INTO approved_rules (source_pattern, target_pattern, preset, added_at, trust_level) "
+                "VALUES (?, ?, ?, ?, 'reviewed') ON CONFLICT(source_pattern, target_pattern, preset) DO NOTHING",
+                [source, target, preset, now],
+            )
+            n += 1
+        except Exception:
+            pass
+    _invalidate_rules_cache()
+    _invalidate_phonetic_cache()
+    return n
+
+
+def resolve_rule_conflict(preset: str, source_pattern: str, target_pattern: str, action: str) -> bool:
+    """action: 'replace' (delete every other rule for this source+preset, so
+    only the uploaded one remains), 'keep_both' (insert the new rule
+    alongside the existing one(s) - a genuine second candidate, the normal
+    case for Phonetic's ambiguous entries), 'skip' (do nothing)."""
+    client = _get_client()
+    if client is None:
+        return False
+    if action not in ("replace", "keep_both", "skip"):
+        return False
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    if action == "replace":
+        client.execute("DELETE FROM approved_rules WHERE source_pattern = ? AND preset = ?", [source_pattern, preset])
+    if action in ("replace", "keep_both"):
+        client.execute(
+            "INSERT INTO approved_rules (source_pattern, target_pattern, preset, added_at, trust_level) "
+            "VALUES (?, ?, ?, ?, 'reviewed') ON CONFLICT(source_pattern, target_pattern, preset) DO NOTHING",
+            [source_pattern, target_pattern, preset, now],
+        )
+    _invalidate_rules_cache()
+    _invalidate_phonetic_cache()
+    return True
+
+
+def log_lisanly_word_lookups(entries: List[Tuple[str, str, int]]) -> None:
+    """Records how often Lisanly's checker flags each (word, issue_type) pair
+    - never the surrounding text or any visitor identity, just the word
+    itself and how many times it has come up. entries is a list of (word,
+    issue_type, count) already aggregated by the caller for one check() call,
+    so a single paste with the same misspelling twice counts as 2, not two
+    separate round trips. Fire-and-forget, like log_error: never raises, and
+    a logging failure must never affect the actual spell-check response."""
+    client = _get_client()
+    if client is None:
+        return
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for word, issue_type, count in entries:
+        try:
+            client.execute(
+                "INSERT INTO lisanly_word_lookups (word, issue_type, flagged_count, last_seen) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(word, issue_type) DO UPDATE SET "
+                "flagged_count = flagged_count + excluded.flagged_count, last_seen = excluded.last_seen",
+                [word[:200], issue_type[:50], count, now],
+            )
+        except Exception as e:
+            print(f"log_lisanly_word_lookups failed for {word!r}: {e}")
+
+
+def get_lisanly_word_report(issue_type: Optional[str] = None, limit: int = 300) -> List[Dict[str, Any]]:
+    """Most-flagged Lisanly words, for the admin 'Lisanly Words' panel."""
+    client = _get_client()
+    if client is None:
+        return []
+    if issue_type:
+        rs = client.execute(
+            "SELECT word, issue_type, flagged_count, last_seen FROM lisanly_word_lookups "
+            "WHERE issue_type = ? ORDER BY flagged_count DESC LIMIT ?",
+            [issue_type, limit],
+        )
+    else:
+        rs = client.execute(
+            "SELECT word, issue_type, flagged_count, last_seen FROM lisanly_word_lookups "
+            "ORDER BY flagged_count DESC LIMIT ?",
+            [limit],
+        )
+    return [
+        {"word": row[0], "issue_type": row[1], "flagged_count": row[2], "last_seen": row[3]}
+        for row in rs.rows
+    ]
+
+
+def ping() -> Tuple[bool, Optional[str]]:
+    """Cheap connectivity check against this site's own Turso database, for
+    the admin "Tool Health" panel's dependency status cards."""
+    client = _get_client()
+    if client is None:
+        return False, "Not configured"
+    try:
+        client.execute("SELECT 1")
+        return True, None
+    except Exception as e:
+        return False, str(e)
 
 
 def is_configured() -> bool:
