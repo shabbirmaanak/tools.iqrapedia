@@ -23,12 +23,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
 from backend.converter_engine import convert_text, PRESETS, ALKANZ_NORMAL_RULES
-from backend.docx_generator import generate_lsd_docx, generate_lsd_docx_structured
-from backend import font_embedder
-from backend.doc_parser import extract_text_from_file, extract_structured_pdf, pdf_looks_scanned
-from backend.legacy_font_decoder import strip_low_confidence_markers, decode_pdf_with_legacy_fonts
-from backend.awraq_engine import generate_awraq_sets, MIN_PAGES_PER_SET, MAX_PAGES_PER_SET
-from backend.paginator import add_page_numbers_any, SUPPORTED_EXTENSIONS as PAGINATOR_EXTENSIONS
+# docx_generator, font_embedder, doc_parser, legacy_font_decoder, awraq_engine
+# and paginator are deliberately NOT imported here: each pulls in heavy
+# dependencies (PyMuPDF, font/glyph data, python-docx) that cost real CPU time
+# at import (legacy_font_decoder alone measured ~0.5s CPU) on every cold
+# start, even for a request that never touches a document - a usage-logging
+# ping or an admin dashboard call, say. They're imported lazily inside only
+# the handful of endpoint functions below that actually use them, so a cold
+# start serving a light request never pays that cost.
 from backend import db
 from backend import geoip
 from backend import phonetic_engine
@@ -1046,6 +1048,8 @@ async def convert_document(
     """
     Deterministically converts uploaded document or text string using specified mapping rules.
     """
+    from backend.doc_parser import extract_text_from_file, extract_structured_pdf, pdf_looks_scanned
+    from backend.legacy_font_decoder import strip_low_confidence_markers
     try:
         raw_text = ""
         filename = "pasted_text.txt"
@@ -1187,6 +1191,8 @@ async def export_docx(req: ExportDocxRequest):
     """
     Generates downloadable Microsoft Word (.docx) document with native RTL formatting.
     """
+    from backend import font_embedder
+    from backend.docx_generator import generate_lsd_docx
     try:
         embeddable = font_embedder.resolve_embeddable_font(req.font_name)
         export_font_name = embeddable[0] if embeddable else req.font_name
@@ -1231,6 +1237,8 @@ async def export_docx_layout(req: ExportDocxLayoutRequest):
     sizes, bold headings, centering, spacing) as captured at conversion time.
     Independent of any manual edits made afterward in the plain text editor.
     """
+    from backend import font_embedder
+    from backend.docx_generator import generate_lsd_docx_structured
     try:
         if not req.layout_blocks or not any(page for page in req.layout_blocks):
             raise HTTPException(status_code=400, detail="No layout data to export. Convert a text-layer PDF first.")
@@ -1283,6 +1291,7 @@ async def add_page_numbers(
     PPTX is not supported here -- see backend/paginator.py's module
     docstring for why (Vercel Lambda size limit).
     """
+    from backend.paginator import add_page_numbers_any, SUPPORTED_EXTENSIONS as PAGINATOR_EXTENSIONS
     try:
         filename = file.filename or "document"
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
@@ -1587,6 +1596,7 @@ async def awraq_convert(payload: AwraqConvertRequest, request: Request):
     to Blob storage first (bypassing the serverless function's request
     size limit) and only sends us the resulting blob URL.
     """
+    from backend.awraq_engine import generate_awraq_sets, MIN_PAGES_PER_SET, MAX_PAGES_PER_SET
     try:
         if not payload.blob_url:
             raise HTTPException(status_code=400, detail="Missing uploaded file reference.")
@@ -1720,6 +1730,7 @@ async def add_page_numbers_from_blob(payload: PaginationFromBlobRequest, request
     reason: stamping a header/footer onto a file close to that limit would
     likely push the output over it too.
     """
+    from backend.paginator import add_page_numbers_any, SUPPORTED_EXTENSIONS as PAGINATOR_EXTENSIONS
     try:
         filename = payload.filename or "document"
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
@@ -1903,6 +1914,7 @@ async def office_convert_lsd(
       formats need no new heavy dependency, so there's no reason to leave
       them broken too.
     """
+    from backend.legacy_font_decoder import decode_pdf_with_legacy_fonts, strip_low_confidence_markers
     filename = file.filename or "upload"
     source_ext = _office_get_ext(filename)
     target_format = target_format.lower().strip()
