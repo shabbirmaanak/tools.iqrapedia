@@ -25,9 +25,18 @@ async function query(sql) {
   return res.response.result.rows.map(row => row.map(c => (c && c.value != null ? c.value : null)));
 }
 
+// TEMPORARY diagnostic instrumentation (see audit of 2026-12-29): production shows a
+// ~3.9s median CPU cost per request on this endpoint, but a local benchmark of this same
+// build+check logic at the live dictionary size (size:133790) only costs ~400ms, so
+// logging is the only way left to see where the real time goes: Turso network wait, the
+// cold dictionary build, or check() itself on every call. Remove once the cause is found and fixed.
+let lastWasCold = false; // diagnostic only: set synchronously, read immediately by the caller before any await
+
 function getChecker() {
-  if (!checkerPromise || Date.now() - loadedAt > TTL) {
+  lastWasCold = !checkerPromise || Date.now() - loadedAt > TTL;
+  if (lastWasCold) {
     loadedAt = Date.now();
+    const queriesStartedAt = Date.now();
     const p = Promise.all([
       query("SELECT word, freq FROM words"),
       query("SELECT old_form, new_form FROM house_style"),
@@ -41,6 +50,8 @@ function getChecker() {
       query("SELECT band_text FROM qasaid").catch(e => { console.error(e); return []; }),
       query("SELECT arabic_text FROM hadith").catch(e => { console.error(e); return []; })
     ]).then(([words, style, english, arabic, rozat, qasaid, hadith]) => {
+      const queriesWallMs = Date.now() - queriesStartedAt;
+      const cpu0 = process.cpuUsage();
       const prefer = {};
       for (const [o, n] of style) prefer[E.bare(o)] = n;
       // words of the Quran (Tanzil text, also without joined prefixes) and Raudat e Hadiyah count as correct Arabic words
@@ -50,11 +61,22 @@ function getChecker() {
       rozat.forEach(r => add(r[0]));
       qasaid.forEach(r => add(r[0]));
       hadith.forEach(r => add(r[0]));
+      const cpuAfterQuran = process.cpuUsage(cpu0);
       const ar = arabic.concat(Array.from(quoted, w => [w, ""]));
       // names of Ambiya, surahs, days and months: correct, and offered as suggestions (lowest rank)
       const known = new Set(words.map(r => r[0]));
       QW.names().forEach(n => { if (!known.has(n)) words.push([n, 1]); });
-      return new E.Checker(words.map(([w, f]) => [w, +f]), prefer, english, ar);
+      const checker = new E.Checker(words.map(([w, f]) => [w, +f]), prefer, english, ar);
+      const cpuTotal = process.cpuUsage(cpu0);
+      console.log(JSON.stringify({
+        tag: "lisanly_timing_build",
+        queries_wall_ms: queriesWallMs,
+        quran_corpus_cpu_ms: Math.round((cpuAfterQuran.user + cpuAfterQuran.system) / 1000),
+        build_total_cpu_ms: Math.round((cpuTotal.user + cpuTotal.system) / 1000),
+        rows: { words: words.length, style: style.length, english: english.length, arabic: arabic.length, rozat: rozat.length, qasaid: qasaid.length, hadith: hadith.length },
+        checker_size: checker.size()
+      }));
+      return checker;
     });
     p.catch(() => { if (checkerPromise === p) checkerPromise = null; });
     checkerPromise = p;
@@ -168,8 +190,26 @@ async function handler(req, res) {
   const text = String((body && body.text) || "");
   if (text.length > MAX_CHARS) return res.status(413).json({ error: "Text is too long. Check up to " + MAX_CHARS.toLocaleString() + " characters at a time." });
   try {
-    const c = await getChecker();
+    // TEMPORARY diagnostic instrumentation (see audit of 2026-12-29): times the two things
+    // every request actually pays for -- resolving the (possibly cold-building) dictionary,
+    // and check() itself -- to find where the real ~3.9s/call median CPU goes.
+    const handlerCpu0 = process.cpuUsage();
+    const checkerPromiseNow = getChecker();
+    const wasCold = lastWasCold;
+    const c = await checkerPromiseNow;
+    const getCheckerCpu = process.cpuUsage(handlerCpu0);
+    const checkCpu0 = process.cpuUsage();
     const out = c.check(text, { known: list(body.known), ignored: list(body.ignored) });
+    const checkCpu = process.cpuUsage(checkCpu0);
+    console.log(JSON.stringify({
+      tag: "lisanly_timing_request",
+      was_cold: wasCold,
+      text_len: text.length,
+      words: out.words,
+      issues: out.issues.length,
+      get_checker_cpu_ms: Math.round((getCheckerCpu.user + getCheckerCpu.system) / 1000),
+      check_cpu_ms: Math.round((checkCpu.user + checkCpu.system) / 1000)
+    }));
     await logUsage(req, out.words);
     await logFlaggedWords(req, out.issues);
     return res.status(200).json({ words: out.words, issues: out.issues, size: c.size() });
