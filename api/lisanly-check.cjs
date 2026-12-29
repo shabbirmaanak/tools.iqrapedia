@@ -25,6 +25,34 @@ async function query(sql) {
   return res.response.result.rows.map(row => row.map(c => (c && c.value != null ? c.value : null)));
 }
 
+// Runs several statements in ONE Turso pipeline round-trip instead of one per statement.
+// getChecker() used to fire 6 separate query() calls via Promise.all -- each its own HTTPS
+// round-trip to Turso -- which a 2026-12-29 production trace showed cost ~3.1s of wall time
+// on a cold build (the single biggest piece of that endpoint's ~3.9s median CPU cost; see
+// the lisanly_timing_build/lisanly_timing_request logging added alongside this fix). Turso's
+// /v2/pipeline endpoint already accepts multiple "execute" steps in one request, so this
+// batches them into one. A failing statement (e.g. an optional table that doesn't exist)
+// does not abort the others -- each result is reported independently, same as before.
+async function queryBatch(sqls) {
+  const base = String(process.env.LISANLY_TURSO_DATABASE_URL || "").replace(/^libsql:\/\//, "https://").replace(/\/$/, "");
+  if (!base) throw new Error("LISANLY_TURSO_DATABASE_URL is not set");
+  const requests = sqls.map(sql => ({ type: "execute", stmt: { sql } }));
+  requests.push({ type: "close" });
+  const r = await fetch(base + "/v2/pipeline", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + (process.env.LISANLY_TURSO_AUTH_TOKEN || "") },
+    body: JSON.stringify({ requests })
+  });
+  if (!r.ok) throw new Error("Turso HTTP " + r.status);
+  const j = await r.json();
+  const results = j.results || [];
+  return sqls.map((sql, i) => {
+    const res = results[i];
+    if (!res || res.type !== "ok") return { ok: false, error: res && res.error, rows: [] };
+    return { ok: true, rows: res.response.result.rows.map(row => row.map(c => (c && c.value != null ? c.value : null))) };
+  });
+}
+
 // TEMPORARY diagnostic instrumentation (see audit of 2026-12-29): production shows a
 // ~3.9s median CPU cost per request on this endpoint, but a local benchmark of this same
 // build+check logic at the live dictionary size (size:133790) only costs ~400ms, so
@@ -37,21 +65,33 @@ function getChecker() {
   if (lastWasCold) {
     loadedAt = Date.now();
     const queriesStartedAt = Date.now();
-    const p = Promise.all([
-      query("SELECT word, freq FROM words"),
-      query("SELECT old_form, new_form FROM house_style"),
+    const p = queryBatch([
+      "SELECT word, freq FROM words",
+      "SELECT old_form, new_form FROM house_style",
       // English words typed in Latin letters -> Lisan spelling. Optional table: the checker still works without it.
-      query("SELECT en, lisan FROM english ORDER BY en, rank").catch(e => { console.error(e); return []; }),
+      "SELECT en, lisan FROM english ORDER BY en, rank",
       // Arabic words from classical dictionaries (Lisan al-Arab, al-Qamus). Optional table.
-      query("SELECT word, near FROM arabic").catch(e => { console.error(e); return []; }),
+      "SELECT word, near FROM arabic",
       // Raudat e Hadiyah kalam: their Arabic words are correct. Optional table.
-      query("SELECT arabic FROM rozat").catch(e => { console.error(e); return []; }),
+      "SELECT arabic FROM rozat",
       // Al-Bayan qasaid and hadith: their Arabic spellings are correct too. Optional tables.
-      query("SELECT band_text FROM qasaid").catch(e => { console.error(e); return []; }),
-      query("SELECT arabic_text FROM hadith").catch(e => { console.error(e); return []; })
-    ]).then(([words, style, english, arabic, rozat, qasaid, hadith]) => {
+      "SELECT band_text FROM qasaid",
+      "SELECT arabic_text FROM hadith"
+    ]).then(([wordsR, styleR, englishR, arabicR, rozatR, qasaidR, hadithR]) => {
       const queriesWallMs = Date.now() - queriesStartedAt;
       const cpu0 = process.cpuUsage();
+      // words/house_style are required: a failure here throws, same as the old query() calls
+      // did without a .catch -- Promise rejection propagates up and resets checkerPromise below.
+      if (!wordsR.ok) throw new Error("Turso query failed (words): " + JSON.stringify(wordsR.error));
+      if (!styleR.ok) throw new Error("Turso query failed (house_style): " + JSON.stringify(styleR.error));
+      const words = wordsR.rows, style = styleR.rows;
+      // The rest are optional tables: degrade to [] with a logged error, same as the old .catch() did.
+      const optional = (label, res) => { if (!res.ok) { console.error("Turso query failed (" + label + "): " + JSON.stringify(res.error)); return []; } return res.rows; };
+      const english = optional("english", englishR);
+      const arabic = optional("arabic", arabicR);
+      const rozat = optional("rozat", rozatR);
+      const qasaid = optional("qasaid", qasaidR);
+      const hadith = optional("hadith", hadithR);
       const prefer = {};
       for (const [o, n] of style) prefer[E.bare(o)] = n;
       // words of the Quran (Tanzil text, also without joined prefixes) and Raudat e Hadiyah count as correct Arabic words
