@@ -194,6 +194,72 @@ def parse_pdf(file_bytes: bytes, flag_low_confidence: bool = False) -> str:
     return best_text
 
 
+def _merge_split_lines(lines_out: list) -> list:
+    """
+    Merges adjacent per-line entries that share the same vertical position
+    (bbox y0/y1). PyMuPDF's own text extraction can split one real printed
+    line into several "lines" purely because of a font or glyph-run change
+    partway through it - seen on a real community document, where a
+    legacy-font word's letters landed in slightly different internal glyph
+    groups and the exported Word doc cut the line into separate paragraphs
+    mid-word (one case left a single isolated letter as its own paragraph).
+
+    Two genuinely different printed lines never occupy the same vertical
+    span on a page, so a shared y0/y1 is an unambiguous signal that two
+    "lines" are really one, and concatenating their text in their original
+    (already-correct reading) order restores it.
+
+    A space is inserted between the merged pieces by default - that is
+    what every ordinary word-boundary split in practice needs, even ones
+    that happen to touch exactly at the geometry level too - *unless*
+    neither side shows a real space character at the join and one of the
+    two pieces is only a character or two long. That combination is the
+    signature of a stray glyph-run split landing mid-word rather than an
+    ordinary join between two complete words.
+    """
+    merged = []
+    for ln in lines_out:
+        if merged:
+            prev = merged[-1]
+            if prev["_y0"] == ln["_y0"] and prev["_y1"] == ln["_y1"]:
+                need_space = True
+                if not prev["_trailing_space"] and not ln["_leading_space"]:
+                    # Compare the length of the two fragments actually
+                    # meeting at this join - not the whole accumulated
+                    # text so far, which would make an already-merged
+                    # line look "long" even when it was just rebuilt out
+                    # of several short glyph-run fragments.
+                    if prev["_last_len"] <= 2 or len(ln["text"]) <= 2:
+                        need_space = False
+                prev["text"] += (" " if need_space else "") + ln["text"]
+                prev["_last_len"] = len(ln["text"])
+                prev["_trailing_space"] = ln["_trailing_space"]
+                prev["_x0"] = min(prev["_x0"], ln["_x0"])
+                prev["_x1"] = max(prev["_x1"], ln["_x1"])
+                prev["font_size"] = max(prev["font_size"], ln["font_size"])
+                prev["bold"] = prev["bold"] or ln["bold"]
+                prev["italic"] = prev["italic"] or ln["italic"]
+                continue
+        new_entry = dict(ln)
+        new_entry["_last_len"] = len(ln["text"])
+        merged.append(new_entry)
+    for ln in merged:
+        page_width = ln.pop("_page_width")
+        x0, x1 = ln.pop("_x0"), ln.pop("_x1")
+        center = (x0 + x1) / 2
+        page_center = page_width / 2
+        if abs(center - page_center) < page_width * 0.08 and x0 > page_width * 0.15:
+            ln["align"] = "center"
+        else:
+            ln["align"] = "default"
+        ln.pop("_y0", None)
+        ln.pop("_y1", None)
+        ln.pop("_leading_space", None)
+        ln.pop("_trailing_space", None)
+        ln.pop("_last_len", None)
+    return merged
+
+
 def extract_structured_pdf(file_bytes: bytes) -> list:
     """
     Extracts per-line layout metadata from a text-layer PDF: text, font size,
@@ -246,7 +312,8 @@ def extract_structured_pdf(file_bytes: bytes) -> list:
                     spans = line.get("spans", [])
                     if not spans:
                         continue
-                    text = "".join(s.get("text", "") for s in spans).strip()
+                    raw_text = "".join(s.get("text", "") for s in spans)
+                    text = raw_text.strip()
                     if not text:
                         continue
                     # Same presentation-form -> base-letter fold as the plain
@@ -265,12 +332,6 @@ def extract_structured_pdf(file_bytes: bytes) -> list:
                     is_italic = any(f & 2 for f in flags_list)
                     bbox = line.get("bbox", [0, 0, page_width, 0])
                     x0, y0, x1, y1 = bbox
-                    center = (x0 + x1) / 2
-                    page_center = page_width / 2
-                    if abs(center - page_center) < page_width * 0.08 and x0 > page_width * 0.15:
-                        align = "center"
-                    else:
-                        align = "default"  # full-width body text keeps normal RTL (right) alignment
                     space_before = (y0 - prev_bottom) if prev_bottom is not None else 0.0
                     prev_bottom = y1
                     lines_out.append({
@@ -278,8 +339,17 @@ def extract_structured_pdf(file_bytes: bytes) -> list:
                         "font_size": round(font_size, 1),
                         "bold": is_bold,
                         "italic": is_italic,
-                        "align": align,
-                        "space_before": round(max(space_before, 0.0), 1)
+                        "space_before": round(max(space_before, 0.0), 1),
+                        # Transient fields consumed and stripped by
+                        # _merge_split_lines below - not part of this
+                        # function's returned shape.
+                        "_x0": x0,
+                        "_x1": x1,
+                        "_y0": round(y0, 1),
+                        "_y1": round(y1, 1),
+                        "_page_width": page_width,
+                        "_leading_space": bool(raw_text[:1].isspace()),
+                        "_trailing_space": bool(raw_text[-1:].isspace()),
                     })
             legacy_lines = (
                 legacy_pages_lines[page_index]
@@ -291,7 +361,7 @@ def extract_structured_pdf(file_bytes: bytes) -> list:
                     decoded_text = legacy_line["text"].strip()
                     if decoded_text:
                         line_meta["text"] = decoded_text
-            pages_layout.append(lines_out)
+            pages_layout.append(_merge_split_lines(lines_out))
         doc.close()
         return pages_layout
     except Exception as e:
