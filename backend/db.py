@@ -680,6 +680,37 @@ def get_usage_sessions(gap_minutes: int = 30) -> Dict[str, int]:
     return sessions_per_tool
 
 
+def get_abjad_action_breakdown() -> List[Dict[str, Any]]:
+    """Per-action breakdown for the Abjad admin panel: get_usage_summary()
+    only keeps MAX(unit_label) per tool, collapsing Abjad's five distinct
+    actions (saves, copies, share cards, arabic checks, number conversions -
+    see frontend/js/abjad.js's logUsage calls) into one arbitrary label. This
+    re-queries the same usage_events rows grouped by unit_label instead, so
+    the admin panel can show what people actually do with the tool, not just
+    one combined count. Excludes the site owner's own registered devices,
+    same reasoning as get_usage_summary()."""
+    client = _get_client()
+    if client is None:
+        return []
+    try:
+        rs = client.execute("""
+            SELECT
+                unit_label,
+                COUNT(*) AS events,
+                COUNT(DISTINCT NULLIF(user_hash, '')) AS unique_users,
+                MAX(created_at) AS last_used
+            FROM usage_events
+            WHERE tool = 'abjad' AND is_admin = 0
+            GROUP BY unit_label
+            ORDER BY events DESC
+        """)
+    except Exception as e:
+        print(f"Error loading abjad action breakdown: {e}")
+        return []
+    cols = ["unit_label", "events", "unique_users", "last_used"]
+    return [dict(zip(cols, row)) for row in rs.rows]
+
+
 def get_usage_by_country() -> List[Dict[str, Any]]:
     """Per-country totals for the 'where in the world' admin view. Excludes
     the site owner's own known devices (see admin_devices) from events/unique_users,

@@ -215,6 +215,11 @@ globalThis.tailwind.config = {
                         <span class="hidden lg:inline flex-1 text-left">Lisanly Words</span>
                         <span class="lg:hidden">Lisanly</span>
                     </button>
+                    <button data-tab="abjad" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">calculate</span>
+                        <span class="hidden lg:inline flex-1 text-left">Abjad</span>
+                        <span class="lg:hidden">Abjad</span>
+                    </button>
                 </nav>
 
                 <div class="hidden lg:block pt-gutter-md border-t border-light-primary-container w-full">
@@ -475,6 +480,27 @@ globalThis.tailwind.config = {
                     </div>
                 </div>
 
+                <div id="panel-abjad" class="hidden flex-col gap-gutter-lg">
+                    <div id="abjad-totals" class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md"></div>
+
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                        <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">insights</span> What people do with it</h3>
+                        <p class="font-body text-label-sm text-light-on-surface-variant">Counts only, by action &mdash; never the Arabic text anyone typed. Abjad runs entirely in the browser, so this is logged from the page itself the same way the Lisanly extension and keyboard log their download clicks.</p>
+                        <div id="abjad-action-bars" class="flex flex-col gap-gutter-sm"></div>
+                        <p id="abjad-actions-empty-msg" class="hidden font-body text-body-md text-light-on-surface-variant text-center py-gutter-md">No actions logged yet.</p>
+                    </div>
+
+                    <div id="abjad-error-card" class="hidden bg-light-error-container/20 border border-light-error-container rounded-md p-gutter-md flex items-center gap-gutter-sm">
+                        <span class="material-symbols-outlined text-title-lg text-light-error" aria-hidden="true">warning</span>
+                        <div class="font-body text-body-md text-light-on-surface">
+                            <span id="abjad-error-count" class="font-bold"></span> open problem(s) logged for Abjad &mdash;
+                            <button id="abjad-error-link" class="text-light-primary underline hover:no-underline">see them in Tool Health</button>.
+                        </div>
+                    </div>
+
+                    <p id="abjad-error-msg" class="hidden text-center font-body text-body-md text-light-error py-gutter-md"></p>
+                </div>
+
             </main>
         </div>
     </div>
@@ -584,6 +610,7 @@ globalThis.tailwind.config = {
         else if (activeTab === 'health') return loadToolHealth();
         else if (activeTab === 'upload') return loadUploadTargets();
         else if (activeTab === 'lisanly-words') return loadLisanlyWords();
+        else if (activeTab === 'abjad') return loadAbjadStats();
         else return loadUsageStats();
     }
 
@@ -595,6 +622,7 @@ globalThis.tailwind.config = {
         health: { title: 'Tool Health', subtitle: 'Real-time errors and dependency status across every tool' },
         upload: { title: 'Upload Content', subtitle: "Add corrections straight into a tool's database" },
         'lisanly-words': { title: 'Lisanly Words', subtitle: "Which words Lisanly's checker flags most often" },
+        abjad: { title: 'Abjad', subtitle: 'Usage of the Abjad calculator, letter by letter' },
     };
 
     const STATUS_OPTIONS_BY_TAB = {
@@ -611,10 +639,11 @@ globalThis.tailwind.config = {
     const panelHealth = document.getElementById('panel-health');
     const panelUpload = document.getElementById('panel-upload');
     const panelLisanlyWords = document.getElementById('panel-lisanly-words');
+    const panelAbjad = document.getElementById('panel-abjad');
     const statusFilter = document.getElementById('status-filter');
     const overviewStrip = document.getElementById('overview-strip');
-    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords };
-    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words'];
+    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords, abjad: panelAbjad };
+    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words', 'abjad'];
 
     function activateTab(name) {
         activeTab = name;
@@ -1337,7 +1366,7 @@ globalThis.tailwind.config = {
     const TOOL_DISPLAY_NAMES_FOR_ERRORS = {
         converter: 'Document & OCR Converter', doubletap: 'Double-Tap Letter Fix', awraq: 'Awraq Booklet Converter',
         office: 'PDF & Office Converter', pagination: 'Insert Page Numbers', phonetic: 'Phonetic Typing',
-        lisanly: 'Lisanly', general: 'General', other: 'Other',
+        lisanly: 'Lisanly', abjad: 'Abjad Calculator', general: 'General', other: 'Other',
     };
 
     function renderErrorCard(listEl, err) {
@@ -1613,6 +1642,75 @@ globalThis.tailwind.config = {
 
     document.getElementById('lisanly-words-search').addEventListener('input', renderLisanlyWordsTable);
     document.getElementById('lisanly-words-type-filter').addEventListener('change', renderLisanlyWordsTable);
+
+    const ABJAD_ACTION_LABELS = {
+        'saves': 'Saved a calculation',
+        'copies': 'Copied a result',
+        'share cards': 'Made a share card',
+        'arabic checks': 'Ran an Arabic check',
+        'number conversions': 'Converted a number to letters',
+    };
+
+    document.getElementById('abjad-error-link').addEventListener('click', () => {
+        document.querySelector('[data-tab="health"]').click();
+        setTimeout(() => {
+            const sel = document.getElementById('errors-tool-filter');
+            if (sel.querySelector('option[value="abjad"]')) { sel.value = 'abjad'; loadToolHealth(); }
+        }, 300);
+    });
+
+    async function loadAbjadStats() {
+        const totalsEl = document.getElementById('abjad-totals');
+        const barsEl = document.getElementById('abjad-action-bars');
+        const emptyEl = document.getElementById('abjad-actions-empty-msg');
+        const errorEl = document.getElementById('abjad-error-msg');
+        const errorCard = document.getElementById('abjad-error-card');
+        totalsEl.innerHTML = '';
+        barsEl.innerHTML = '';
+        emptyEl.classList.add('hidden');
+        errorCard.classList.add('hidden');
+        errorEl.classList.add('hidden');
+        try {
+            const res = await adminFetch('/api/admin/abjad-stats');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Request failed.');
+
+            const overall = data.overall;
+            renderTotalCard(totalsEl, 'ads_click', 'Total uses', formatNumber(overall ? overall.events : 0), 'excl. your own devices');
+            renderTotalCard(totalsEl, 'event_available', 'Sessions', formatNumber(overall ? overall.sessions : 0), '30-min-gap visits');
+            renderTotalCard(totalsEl, 'group', 'Distinct people (est.)', formatNumber(overall ? overall.unique_users : 0), 'by hashed device');
+            renderTotalCard(totalsEl, 'schedule', 'Last used', overall && overall.last_used ? timeAgo(overall.last_used) : 'never', 'most recent action');
+
+            const actions = data.actions || [];
+            if (!actions.length) {
+                emptyEl.classList.remove('hidden');
+            } else {
+                const maxEvents = Math.max(...actions.map(a => a.events), 1);
+                actions.forEach((a, i) => {
+                    const pct = Math.max(4, Math.round((a.events / maxEvents) * 100));
+                    const color = TOOL_COLORS[i % TOOL_COLORS.length];
+                    const label = ABJAD_ACTION_LABELS[a.unit_label] || a.unit_label || 'Other';
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center gap-gutter-sm font-body text-label-sm';
+                    row.innerHTML = `
+                        <span class="w-48 shrink-0 text-light-on-surface truncate" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+                        <span class="flex-1 bg-light-surface-container rounded-full h-2.5 overflow-hidden"><span class="block h-full rounded-full" style="width:${pct}%; background:${color}"></span></span>
+                        <span class="w-28 text-right text-light-on-surface-variant shrink-0">${formatNumber(a.events)} &middot; ${formatNumber(a.unique_users)} people</span>
+                    `;
+                    barsEl.appendChild(row);
+                });
+            }
+
+            if (data.open_errors > 0) {
+                document.getElementById('abjad-error-count').textContent = formatNumber(data.open_errors);
+                errorCard.classList.remove('hidden');
+                errorCard.classList.add('flex');
+            }
+        } catch (e) {
+            errorEl.textContent = e.message || 'Network error.';
+            errorEl.classList.remove('hidden');
+        }
+    }
 
     function countryCodeToFlag(code) {
         if (!code || code.length !== 2) return '';

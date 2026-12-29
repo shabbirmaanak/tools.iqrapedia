@@ -343,9 +343,13 @@ class InternalLogUsageRequest(BaseModel):
 # Node.js function (api/lisanly-check.cjs) with no access to db.log_usage
 # directly; "lisanly_extension"/"lisanly_keyboard" are the download-button clicks
 # on lisanly.html, logged straight from the browser since there's no other
-# server-side moment to count a static-file download from. Fixed allowlist so
-# this generic endpoint can't be used to pad another tool's stats.
-_INTERNAL_LOG_USAGE_TOOLS = {"lisanly", "lisanly_extension", "lisanly_keyboard"}
+# server-side moment to count a static-file download from. "abjad" is the same
+# situation as the download buttons: the abjad calculator (frontend/abjad.html)
+# is entirely client-side on purpose - the Arabic text someone types must never
+# leave the page - so the browser logs counts only (never the text) straight
+# to this endpoint, the same way the Lisanly browser extension/keyboard do.
+# Fixed allowlist so this generic endpoint can't be used to pad another tool's stats.
+_INTERNAL_LOG_USAGE_TOOLS = {"lisanly", "lisanly_extension", "lisanly_keyboard", "abjad"}
 
 
 @app.post("/api/internal/log-usage")
@@ -428,6 +432,7 @@ FEEDBACK_TOOL_LABELS = {
     "office": "PDF & Office Converter (coming soon)",
     "phonetic": "Phonetic Typing",
     "lisanly": "Lisanly (external tool)",
+    "abjad": "Abjad Calculator",
     "general": "General feedback / whole website",
     "new_idea": "A new tool idea",
 }
@@ -559,6 +564,7 @@ TOOL_DISPLAY_NAMES = {
     "lisanly": "Lisanly (Spell Checker)",
     "lisanly_extension": "Lisanly Browser Extension (downloads)",
     "lisanly_keyboard": "Lisanly Android Keyboard (downloads)",
+    "abjad": "Abjad Calculator",
 }
 
 
@@ -571,6 +577,29 @@ async def admin_usage_summary(x_admin_token: Optional[str] = Header(default=None
         row["display_name"] = TOOL_DISPLAY_NAMES.get(row["tool"], row["tool"])
         row["sessions"] = sessions.get(row["tool"], 0)
     return JSONResponse(content={"success": True, "tools": rows})
+
+
+@app.get("/api/admin/abjad-stats")
+async def admin_abjad_stats(x_admin_token: Optional[str] = Header(default=None)):
+    """Dedicated Abjad panel: the generic usage-summary row for the tool
+    (total uses, distinct people, sessions) plus the per-action breakdown
+    (saves, copies, share cards, arabic checks, number conversions) that
+    usage-summary collapses away, and its open-error count."""
+    require_admin(x_admin_token)
+    summary_rows = db.get_usage_summary()
+    sessions = db.get_usage_sessions()
+    overall = next((r for r in summary_rows if r["tool"] == "abjad"), None)
+    if overall:
+        overall["sessions"] = sessions.get("abjad", 0)
+    actions = db.get_abjad_action_breakdown()
+    error_counts = db.get_error_counts(unresolved_only=True)
+    open_errors = error_counts.get("abjad", 0)
+    return JSONResponse(content={
+        "success": True,
+        "overall": overall,
+        "actions": actions,
+        "open_errors": open_errors,
+    })
 
 
 @app.get("/api/admin/blob-health")
@@ -2094,6 +2123,14 @@ async def read_office():
     if os.path.exists(office_file):
         return FileResponse(office_file)
     return {"message": "Office converter page not found."}
+
+
+@app.get("/abjad")
+async def read_abjad():
+    abjad_file = os.path.join(frontend_dir, "abjad.html")
+    if os.path.exists(abjad_file):
+        return FileResponse(abjad_file)
+    return {"message": "Abjad calculator page not found."}
 
 
 @app.post("/api/lisanly/check")

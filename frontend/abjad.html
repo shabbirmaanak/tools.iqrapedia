@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abjad Calculator — Lisan al-Dawat Tools</title>
+    <meta name="description" content="A free, offline abjad (adad, hisab al-jummal) calculator for Arabic and Lisan al-Dawat text. Live total as you type, a letter-by-letter breakdown, Mashriqi and Maghribi orders, a tarikh (chronogram) maker, and a built-in Arabic grammar check. Nothing you type leaves this page.">
+    <meta name="claude:search" content="An Arabic abjad (adad, hisab al-jummal) calculator: type or paste Arabic text and see the numerical value of its letters as you type. Shows a letter-by-letter breakdown per word, Mashriqi and Maghribi orders, optional rules for hamza, ta marbuta, alif maqsura, madd and shadda, letter statistics, a tarikh (chronogram) maker that shows the gap to a target year and suggests letters or words to close it, a share image of the result with a link that reopens it, a built-in Arabic grammar and spelling check for tarikh phrases, a number-to-letters tool, a value chart and saved history.">
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/static/img/logo.png">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#1D4D90',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#003672',
+        'light-on-primary-container': '#9FC0FF',
+        'light-secondary': '#795900',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D4A53A',
+        'light-on-secondary-container': '#261900',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#EEF4FB',
+        'light-on-background': '#161C21',
+        'light-surface': '#EEF4FB',
+        'light-surface-bright': '#F6FAFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6FAFF',
+        'light-surface-container': '#E8EEF5',
+        'light-surface-container-high': '#E3E9F0',
+        'light-on-surface': '#161C21',
+        'light-surface-variant': '#DFE2EE',
+        'light-on-surface-variant': '#434750',
+        'light-outline': '#737782',
+        'light-outline-variant': '#C3C6D2',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '6px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'serif'],
+        'headline': ['"Gelasio"', 'serif'],
+        'title': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'mono': ['"PT Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+      },
+    },
+  },
+};
+</script>
+    <!-- Google Fonts: Gelasio, PT Sans, PT Mono (design system) + Amiri/Scheherazade (via style.css) + two extra Arabic fonts just for this page's font switcher -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@600;700&family=PT+Sans:wght@400;700&family=PT+Mono&family=Noto+Naskh+Arabic:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script>
+      // Fills in share-card branding and the link a shared calculation reopens to. Leave either empty to show only the calculator's own name.
+      window.ABJAD_CONFIG = { siteName: "Lisan al-Dawat Tools", siteUrl: "https://tools.iqrapedia.in/abjad" };
+    </script>
+    <style>
+        .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+
+        /* Everything below is specific to the abjad calculator's own layouts
+           (letter chips, frequency bars, the tarikh gap meter, the value
+           chart) that don't map cleanly onto Tailwind utility classes.
+           Colors are the same sapphire/gilt tokens as the rest of the site,
+           used as plain hex since this isn't inside Tailwind's class scope. */
+        :root {
+            --abjad-ar-font: "Amiri";
+            --abjad-ar-size: 30px;
+            --abjad-mute: #434750;
+            --abjad-line: #C3C6D2;
+            --abjad-card: #FFFFFF;
+            --abjad-surface-2: #E8EEF5;
+            --abjad-primary: #1D4D90;
+            --abjad-accent: #BA1A1A;
+            --abjad-ok: #1f7a3a;
+        }
+        .ar { font-family: var(--abjad-ar-font), "Amiri", "Noto Naskh Arabic", serif; direction: rtl; }
+        #txt { font-size: var(--abjad-ar-size); font-family: var(--abjad-ar-font), "Amiri", "Noto Naskh Arabic", serif; }
+
+        .seg { display: inline-flex; background: rgba(255,255,255,.14); border-radius: 12px; padding: 4px; gap: 4px; }
+        .seg button { border: 0; background: transparent; color: #fff; padding: 8px 16px; border-radius: 8px; font-weight: 600; min-height: 36px; }
+        .seg button[aria-pressed="true"] { background: #fff; color: var(--abjad-primary); }
+
+        #rulesOn span { display: inline-block; background: rgba(255,255,255,.16); border-radius: 999px; padding: 2px 10px; margin: 4px 6px 0 0; color: #fff; font-size: 13px; }
+
+        #words { display: flex; flex-wrap: wrap; gap: 12px; direction: rtl; }
+        .w { background: var(--abjad-card); border: 1px solid var(--abjad-line); border-radius: 12px; padding: 10px 12px 8px; direction: rtl; }
+        .w .wt { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+        .w .wt .ar { font-size: calc(var(--abjad-ar-size) * .95); line-height: 1.5; }
+        .w .wt b { font-size: 20px; color: var(--abjad-accent); direction: ltr; font-variant-numeric: tabular-nums; }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .c { display: grid; justify-items: center; background: var(--abjad-surface-2); border-radius: 8px; padding: 2px 8px 4px; min-width: 40px; }
+        .c .l { font-family: var(--abjad-ar-font), "Amiri", serif; font-size: calc(var(--abjad-ar-size) * .7); line-height: 1.5; }
+        .c .v { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .c.mod { background: transparent; box-shadow: inset 0 0 0 2px var(--abjad-accent); }
+        .c.mod .v { color: var(--abjad-accent); }
+        .c.zero { opacity: .45; }
+        #seq { margin-top: 16px; padding: 12px 14px; background: var(--abjad-surface-2); border-radius: 10px; font-variant-numeric: tabular-nums; direction: rtl; text-align: right; overflow-wrap: anywhere; font-size: 14px; color: var(--abjad-mute); }
+        .empty { color: var(--abjad-mute); }
+
+        .rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,290px), 1fr)); gap: 10px; }
+        .rule { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--abjad-line); border-radius: 10px; background: var(--abjad-card); cursor: pointer; min-height: 44px; }
+        .rule input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--abjad-primary); flex: none; }
+        .rule small { display: block; color: var(--abjad-mute); font-size: 13px; }
+        .rule.sel { grid-column: 1/-1; align-items: center; flex-wrap: wrap; }
+        .rule select { border: 1px solid var(--abjad-line); background: #fff; color: inherit; padding: 6px 10px; border-radius: 8px; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 1px; background: var(--abjad-line); border: 1px solid var(--abjad-line); border-radius: 12px; overflow: hidden; }
+        .st { background: var(--abjad-card); padding: 12px 14px; }
+        .st b { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+        .st span { font-size: 13px; color: var(--abjad-mute); }
+        .st .ar { display: block; font-size: 16px; color: var(--abjad-mute); line-height: 1.4; }
+        .lists-grid { margin-top: 12px; display: grid; gap: 8px; }
+        .lists-grid div { font-size: 13px; color: var(--abjad-mute); }
+        .lists-grid .ar { font-size: 22px; color: inherit; letter-spacing: .1em; }
+
+        .freq-grid { display: grid; gap: 6px; }
+        .fr { display: grid; grid-template-columns: 44px minmax(0,1fr) 72px; gap: 10px; align-items: center; }
+        .fr .ar { font-size: 24px; text-align: center; line-height: 1.2; }
+        .bar { background: var(--abjad-surface-2); border-radius: 6px; height: 28px; position: relative; overflow: hidden; }
+        .bar i { position: absolute; inset: 0 auto 0 0; background: var(--abjad-primary); border-radius: 6px; display: block; }
+        .bar em { position: absolute; inset: 0 auto 0 8px; display: flex; align-items: center; font-style: normal; font-size: 12px; color: #fff; font-weight: 600; white-space: nowrap; }
+        .bar em.out { color: inherit; }
+        .fr b { text-align: right; font-variant-numeric: tabular-nums; }
+
+        .chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px,1fr)); gap: 8px; direction: rtl; }
+        .ch { border: 1px solid var(--abjad-line); border-radius: 8px; text-align: center; padding: 4px 0 6px; background: var(--abjad-card); }
+        .ch .ar { font-size: 26px; line-height: 1.4; display: block; }
+        .ch b { font-size: 13px; font-variant-numeric: tabular-nums; }
+        .ch.diff b { color: var(--abjad-accent); }
+
+        .tarikh-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 24px; align-items: start; }
+        @media (max-width: 720px) { .tarikh-grid { grid-template-columns: 1fr; } }
+        #tkTxt { font-size: var(--abjad-ar-size); }
+        .gap b { display: block; font-size: clamp(42px,9vw,72px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .gap span { font-size: 16px; font-weight: 600; }
+        .gap.ok b, .gap.ok span { color: var(--abjad-ok); }
+        .gap.short b { color: var(--abjad-primary); }
+        .gap.over b { color: var(--abjad-accent); }
+        .tkm { height: 12px; border-radius: 6px; background: var(--abjad-surface-2); margin: 14px 0 10px; overflow: hidden; }
+        .tkm i { display: block; height: 100%; background: var(--abjad-primary); border-radius: 6px; }
+        .tkm.over i { background: var(--abjad-accent); }
+        .tkm.ok i { background: var(--abjad-ok); }
+        .tkn { font-size: 14px; color: var(--abjad-mute); font-variant-numeric: tabular-nums; }
+        .tkn b { color: inherit; }
+        .sg { margin-top: 16px; }
+        .sg h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+        .sg .row, .row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .sb { border: 1px solid var(--abjad-line); background: var(--abjad-card); padding: 4px 12px; display: inline-flex; gap: 10px; align-items: center; border-radius: 8px; cursor: pointer; }
+        .sb .ar { font-size: 22px; line-height: 1.4; }
+        .sb small { font-size: 12px; color: var(--abjad-mute); font-variant-numeric: tabular-nums; }
+        .sb:hover { border-color: var(--abjad-primary); }
+        .sg p { margin: 0; color: var(--abjad-mute); font-size: 14px; }
+
+        #cardImg { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; background: var(--abjad-surface-2); }
+
+        #ckOut { margin-top: 14px; display: grid; gap: 12px; }
+        .ckv { padding: 12px 16px; border-radius: 10px; background: var(--abjad-card); border: 1px solid var(--abjad-line); }
+        .ckv b { font-size: 16px; }
+        .ckv.good { border-color: var(--abjad-ok); }
+        .ckv.bad { border-color: var(--abjad-accent); }
+        .cks { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 14px; border-radius: 10px; background: var(--abjad-card); border: 1px solid var(--abjad-line); }
+        .cks .ar { font-size: 24px; line-height: 1.5; text-align: right; grid-column: 1/-1; }
+        .cks small { color: var(--abjad-mute); font-size: 13px; }
+        .cks .gv { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .cks .gv.ok { color: var(--abjad-ok); }
+        .cks .gv.no { color: var(--abjad-accent); }
+        .cks button { grid-column: 1/-1; justify-self: start; }
+        .cklab { font-size: 12px; color: var(--abjad-mute); }
+
+        .btn { border: 1px solid var(--abjad-line); background: var(--abjad-card); color: inherit; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn:disabled { opacity: .45; cursor: default; }
+        .btn.pri { background: var(--abjad-primary); color: #fff; border-color: var(--abjad-primary); }
+
+        #n2l { margin-top: 12px; font-size: 32px; line-height: 1.5; }
+        #n2lValue { color: var(--abjad-mute); font-size: 14px; }
+        #hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+        #hist li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; border: 1px solid var(--abjad-line); border-radius: 10px; padding: 6px 8px 6px 14px; background: var(--abjad-card); }
+        #hist .ar { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+        #hist b { font-variant-numeric: tabular-nums; font-size: 16px; }
+        #hist button { border: 0; background: transparent; color: var(--abjad-mute); min-width: 36px; cursor: pointer; }
+        #hist li > button:first-child { text-align: right; color: inherit; padding: 0; }
+    </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+<div class="min-h-screen flex flex-col">
+
+    <div id="toast-container" class="fixed bottom-4 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none px-4"></div>
+
+    <!-- Shared App Header -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant">
+        <div class="max-w-6xl mx-auto px-gutter-md sm:px-gutter-lg h-16 flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
+            <a href="/" class="flex items-center gap-gutter-sm min-w-0">
+                <img src="/static/img/logo.png" alt="Lisan al-Dawat Tools logo" class="w-9 h-9 rounded-sm object-contain border border-light-outline-variant bg-light-surface-container-lowest p-0.5 shrink-0">
+                <span class="font-headline text-title-md text-light-on-surface truncate">Lisan al-Dawat Tools</span>
+            </a>
+            <nav aria-label="Toolkit navigation" class="hidden lg:flex items-center gap-gutter-xs min-w-0">
+                <a href="/" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">All Tools</a>
+                <a href="/awraq" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Awraq</a>
+                <a href="/pagination" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Pagination</a>
+                <a href="/doubletap" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Double-Tap</a>
+                <a href="/lisanly" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Lisanly</a>
+                <a href="/phonetic" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Phonetic</a>
+                <a href="/converter" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Converter</a>
+                <a href="/office" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Office</a>
+                <a href="/abjad" class="px-gutter-xs py-gutter-xs rounded-sm bg-light-surface-variant text-light-primary font-body text-label-lg whitespace-nowrap">Abjad</a>
+            </nav>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+                <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm sm:px-gutter-md py-gutter-xs rounded-full bg-light-surface-variant text-light-on-surface-variant font-body text-label-sm whitespace-nowrap shrink-0">
+                    <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">shield</span>
+                    <span>100% Offline<span class="hidden sm:inline"> &middot; No AI</span></span>
+                </span>
+                <button type="button" aria-label="Toggle navigation menu" onclick="document.getElementById('mobile-nav').classList.toggle('hidden')" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:border-light-primary transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+                </button>
+            </div>
+        </div>
+        <nav id="mobile-nav" aria-label="Mobile toolkit navigation" class="hidden lg:hidden border-t border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm grid grid-cols-2 gap-gutter-xs">
+            <a href="/" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">All Tools</a>
+            <a href="/awraq" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Awraq</a>
+            <a href="/pagination" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Pagination</a>
+            <a href="/doubletap" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Double-Tap</a>
+            <a href="/lisanly" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Lisanly</a>
+            <a href="/phonetic" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Phonetic</a>
+            <a href="/converter" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Converter</a>
+            <a href="/office" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Office</a>
+            <a href="/abjad" class="px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-variant text-light-primary font-body text-label-lg">Abjad</a>
+        </nav>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-gutter-lg py-gutter-xl flex flex-col gap-gutter-xl">
+
+        <!-- Hero / main calculator -->
+        <section class="bg-light-primary text-light-on-primary rounded-md p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-md">
+            <div class="flex items-baseline justify-between gap-gutter-sm flex-wrap">
+                <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-mono text-label-sm text-light-on-primary/70">ABJAD &middot; ADAD &middot; HISAB AL-JUMMAL</span>
+                    <h1 class="font-headline text-headline-lg text-light-on-primary">Abjad Calculator</h1>
+                </div>
+                <span class="ar text-headline-md text-light-on-primary/90" lang="ar">حساب الجُمَّل</span>
+            </div>
+            <label for="txt" class="sr-only">Arabic text</label>
+            <textarea id="txt" lang="ar" dir="rtl" spellcheck="false" placeholder="اكتب النص هنا" class="w-full min-h-[120px] max-h-[40vh] resize-y rounded-md border-0 p-gutter-md bg-white text-light-on-surface leading-[1.8] focus:outline-none focus:ring-2 focus:ring-light-secondary-container"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-gutter-md items-end">
+                <div>
+                    <div id="total" class="font-headline font-extrabold leading-none tracking-tight" style="font-size:clamp(56px,14vw,116px)" aria-live="polite">0</div>
+                    <div id="minor" class="text-light-on-primary/80 text-body-md mt-gutter-xs"></div>
+                </div>
+                <div class="seg" role="group" aria-label="Order">
+                    <button id="o-m" aria-pressed="true">Mashriqi</button>
+                    <button id="o-g" aria-pressed="false">Maghribi</button>
+                </div>
+            </div>
+            <div id="rulesOn" class="text-body-md text-light-on-primary/80 min-h-[1em]"></div>
+            <div class="flex flex-wrap gap-gutter-sm pt-gutter-xs">
+                <button id="bSave" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm bg-light-secondary-container text-light-on-secondary-container font-body text-label-lg hover:brightness-105">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">bookmark_add</span>Save
+                </button>
+                <button id="bCopyT" class="px-gutter-md py-gutter-xs rounded-sm border border-white/40 text-light-on-primary font-body text-label-lg hover:bg-white/10">Copy total</button>
+                <button id="bCopyB" class="px-gutter-md py-gutter-xs rounded-sm border border-white/40 text-light-on-primary font-body text-label-lg hover:bg-white/10">Copy with breakdown</button>
+                <button id="bCard" class="px-gutter-md py-gutter-xs rounded-sm border border-white/40 text-light-on-primary font-body text-label-lg hover:bg-white/10">Share card</button>
+                <button id="bLink" class="px-gutter-md py-gutter-xs rounded-sm border border-white/40 text-light-on-primary font-body text-label-lg hover:bg-white/10">Copy link</button>
+                <button id="bClear" class="px-gutter-md py-gutter-xs rounded-sm border border-white/40 text-light-on-primary font-body text-label-lg hover:bg-white/10">Clear</button>
+            </div>
+        </section>
+
+        <!-- Letter by letter -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Letter by letter <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">تفصيل الحروف</span></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Each word with the value of every letter. A red outline marks a letter changed by one of your rules.</p>
+            </div>
+            <div id="words"></div>
+            <div id="seq"></div>
+        </section>
+
+        <!-- Tarikh maker -->
+        <section id="tarikh" class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Tarikh maker <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">صنعة التاريخ</span></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Write a chronogram: a phrase whose letters add up to a year. Set the year, draft the phrase, and see how far off it is and what would close the gap. Tap a suggestion to use it.</p>
+            </div>
+            <div class="tarikh-grid">
+                <div class="flex flex-col gap-gutter-md">
+                    <div>
+                        <label for="tkYear" class="block font-body text-label-lg text-light-on-surface mb-gutter-xs">Target year or number</label>
+                        <div class="row">
+                            <input type="number" id="tkYear" min="1" max="99999" inputmode="numeric" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg w-32">
+                            <button class="btn" id="tkH"></button>
+                            <button class="btn" id="tkG"></button>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="tkTxt" class="block font-body text-label-lg text-light-on-surface mb-gutter-xs">Draft phrase</label>
+                        <textarea id="tkTxt" class="ar w-full min-h-[96px] resize-y rounded-sm border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md leading-[1.7] text-right" lang="ar" dir="rtl" spellcheck="false" placeholder="اكتب العبارة هنا"></textarea>
+                        <div class="row mt-gutter-sm"><button class="btn" id="tkUse">Use the text at the top</button><button class="btn" id="tkUndo" disabled>Undo</button></div>
+                    </div>
+                </div>
+                <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md" aria-live="polite">
+                    <div class="gap"><b id="tkGap">0</b><span id="tkGapL"></span></div>
+                    <div class="tkm" id="tkMeter"><i id="tkFill"></i></div>
+                    <div class="tkn" id="tkNums"></div>
+                </div>
+            </div>
+            <div id="tkSug"></div>
+            <div id="ck" class="pt-gutter-sm">
+                <div class="row items-center">
+                    <button class="btn pri" id="ckBtn">Check Arabic</button>
+                    <span class="font-body text-body-md text-light-on-surface-variant">Built-in rules for common grammar and spelling mistakes in short phrases. Runs on this page; nothing is sent.</span>
+                </div>
+                <details class="mt-gutter-sm text-body-md text-light-on-surface-variant">
+                    <summary class="cursor-pointer">What it checks and what it doesn't</summary>
+                    <p class="mt-gutter-xs">It checks: hamza on common words (إلى، أن، الإمام), ة and ى written in the wrong place, ه or ة at the end of definite words, ال or tanwin on the first word of an idafa before الله, ال with tanwin, ـون/ـين after prepositions and after إنّ, أبو/أبي/أبا, هذا/هذه with the noun, a verb before a feminine subject, the gender of common describing words, and repeated words.</p>
+                    <p class="mt-gutter-xs">It doesn't check: full i'rab and case endings that only show in diacritics, word order, meaning, rare words, or whether each word is in the dictionary. "Check this" means the rule can't be sure, so read the reason before you change anything.</p>
+                </details>
+                <div id="ckOut" aria-live="polite"></div>
+            </div>
+            <p class="font-body text-label-sm text-light-on-surface-variant">Suggested words come from a short built-in list of common chronogram words and use the order and rules you have set.</p>
+        </section>
+
+        <!-- Rules -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Rules <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">القواعد</span></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Scholars differ on some letters. Turn on the conventions you follow; diacritics and tatweel are always ignored.</p>
+            </div>
+            <div class="rules-grid" id="rules"></div>
+        </section>
+
+        <!-- Details -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Details <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">التفاصيل</span></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Counts for the text above.</p>
+            </div>
+            <div class="stats-grid" id="stats"></div>
+            <div class="lists-grid" id="lists"></div>
+        </section>
+
+        <!-- Frequency -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Letter frequency <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">تكرار الحروف</span></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">How often each letter appears, its value, and its subtotal.</p>
+            </div>
+            <div class="freq-grid" id="freq"></div>
+        </section>
+
+        <!-- Number to letters + Saved -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            <section class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                <div>
+                    <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Number to letters <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">العدد إلى حروف</span></h2>
+                    <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Write a number as abjad letters, largest first, in the current order.</p>
+                </div>
+                <div class="row">
+                    <label for="num" class="sr-only">Number</label>
+                    <input type="number" id="num" min="1" max="99999" value="110" inputmode="numeric" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg w-32">
+                    <button class="btn pri" id="bN2L">Convert</button>
+                </div>
+                <div id="n2l" class="ar" lang="ar"></div>
+                <div id="n2lValue"></div>
+            </section>
+            <section class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                <div>
+                    <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Saved <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">المحفوظات</span></h2>
+                    <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Tap one to load it again. Saved in this browser only.</p>
+                </div>
+                <ul id="hist"></ul>
+            </section>
+        </div>
+
+        <!-- Value chart -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Value chart <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">جدول الأبجد</span></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs" id="chartSub"></p>
+            </div>
+            <div class="chart-grid" id="chart"></div>
+        </section>
+
+        <!-- Display settings -->
+        <section class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Display <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">العرض</span></h2>
+            <div class="flex flex-wrap gap-gutter-md items-center">
+                <label class="flex items-center gap-gutter-xs font-body text-body-md">Arabic font
+                    <select id="font" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs">
+                        <option value="Amiri">Amiri (Naskh)</option>
+                        <option value="Noto Naskh Arabic">Noto Naskh</option>
+                        <option value="Scheherazade New">Scheherazade</option>
+                        <option value="Noto Nastaliq Urdu">Nastaliq (Urdu)</option>
+                    </select>
+                </label>
+                <label class="flex items-center gap-gutter-xs font-body text-body-md">Text size
+                    <select id="size" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs">
+                        <option value="24">Small</option>
+                        <option value="30">Medium</option>
+                        <option value="38">Large</option>
+                        <option value="48">Extra large</option>
+                    </select>
+                </label>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant">Urdu and Lisan al-Dawat letters count as their Arabic source: پ as ب, چ as ج, ژ as ز, گ and ک as ك, ٹ as ت, ڈ as د, ڑ as ر, ں as ن, ہ and ھ as ه, ی and ے as ي.</p>
+        </section>
+    </main>
+
+    <!-- Share card dialog -->
+    <dialog id="dlg" aria-labelledby="dlgT" class="rounded-md p-gutter-lg w-[min(560px,calc(100vw-24px))] max-h-[calc(100vh-24px)]">
+        <div class="flex items-center justify-between gap-gutter-md mb-gutter-md"><h2 id="dlgT" class="font-headline text-headline-md">Share card</h2><button class="btn" id="dClose" aria-label="Close">Close</button></div>
+        <img id="cardImg" alt="Share image of the abjad result">
+        <p class="font-body text-body-md text-light-on-surface-variant my-gutter-sm">On a phone, you can also press and hold the image to save it.</p>
+        <div class="row">
+            <button class="btn pri" id="dShare">Share</button>
+            <button class="btn" id="dDown">Download image</button>
+            <button class="btn" id="dCopyI">Copy image</button>
+            <button class="btn" id="dCopyL">Copy link</button>
+        </div>
+    </dialog>
+
+    <!-- Shared Footer -->
+    <footer class="border-t border-light-outline-variant bg-light-surface-container-low">
+        <div class="max-w-6xl mx-auto px-gutter-lg py-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-sm">
+            <p class="font-body text-body-md text-light-on-surface-variant">
+                Built for the Dawoodi Bohra community &middot; 100% offline, no AI, no data leaves the community
+            </p>
+            <p class="font-body text-label-sm text-light-on-surface-variant">
+                Developed by <a href="https://www.shabbirmaanak.com/" target="_blank" rel="noopener noreferrer" class="text-light-primary hover:underline">Shabbir Maanak</a>
+            </p>
+        </div>
+    </footer>
+</div>
+
+    <script src="/static/js/anon-id.js"></script>
+    <script src="/static/js/abjad.js"></script>
+</body>
+</html>
