@@ -65,6 +65,11 @@ function getChecker() {
   if (lastWasCold) {
     loadedAt = Date.now();
     const queriesStartedAt = Date.now();
+    // Diagnostic only (see the TEMPORARY instrumentation note above): just
+    // the hostname, never the auth token, to check Turso's region against
+    // this function's own Vercel region (seen in production logs/headers).
+    let dbHost = "";
+    try { dbHost = new URL(String(process.env.LISANLY_TURSO_DATABASE_URL || "").replace(/^libsql:\/\//, "https://")).hostname; } catch (_) {}
     const p = queryBatch([
       "SELECT word, freq FROM words",
       "SELECT old_form, new_form FROM house_style",
@@ -110,6 +115,7 @@ function getChecker() {
       const cpuTotal = process.cpuUsage(cpu0);
       console.log(JSON.stringify({
         tag: "lisanly_timing_build",
+        db_host: dbHost,
         queries_wall_ms: queriesWallMs,
         quran_corpus_cpu_ms: Math.round((cpuAfterQuran.user + cpuAfterQuran.system) / 1000),
         build_total_cpu_ms: Math.round((cpuTotal.user + cpuTotal.system) / 1000),
