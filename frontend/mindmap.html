@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mind Maps and Workflows — Lisan al-Dawat Tools</title>
+<meta name="description" content="Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link. Free, no login.">
+<meta name="referrer" content="same-origin">
+<meta property="og:title" content="Mind Map — Lisan al-Dawat Tools">
+<meta property="og:description" content="Open this map, or make your own mind maps, workflows and quizzes.">
+<meta property="og:image" content="https://tools.iqrapedia.in/static/img/logo.png">
+<meta name="theme-color" content="#1D4D90">
+<link rel="icon" type="image/png" href="/static/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@600;700&family=PT+Sans:wght@400;700&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&display=block" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/mindmap.css">
+</head>
+<body>
+<header id="bar">
+  <a href="/" id="home" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a>
+  <button id="b-maps" title="My maps and templates" aria-label="My maps and templates"><i class="ms">grid_view</i><span>My maps</span></button>
+  <input id="title" aria-label="Map title" dir="auto" maxlength="120">
+  <span id="state" role="status"></span>
+  <button id="b-undo" title="Undo" aria-label="Undo"><i class="ms">undo</i></button>
+  <button id="b-redo" title="Redo" aria-label="Redo"><i class="ms">redo</i></button>
+  <button id="b-find" title="Find in map" aria-label="Find in map"><i class="ms">search</i></button>
+  <button id="b-share" class="gold" title="Share"><i class="ms">share</i><span>Share</span></button>
+  <button id="b-menu" title="Menu" aria-label="Menu"><i class="ms">menu</i></button>
+</header>
+<section id="view" class="th" tabindex="0" aria-label="Mind map">
+  <div id="world"><svg id="links"></svg></div>
+  <button id="need" class="chip" hidden></button>
+  <div id="banner" class="chip" hidden></div>
+  <div id="zoom">
+    <button id="z-in" aria-label="Zoom in" title="Zoom in"><i class="ms">add</i></button>
+    <button id="z-out" aria-label="Zoom out" title="Zoom out"><i class="ms">remove</i></button>
+    <button id="z-fit" aria-label="Fit whole map" title="Fit whole map"><i class="ms">fit_screen</i></button>
+  </div>
+</section>
+<nav id="dock" aria-label="Edit the selected branch"></nav>
+<footer id="viewbar" hidden><span>Made with Mind Map, Lisan al-Dawat Tools</span><button id="b-copy">Make my own copy</button></footer>
+<section id="show" hidden aria-label="Presentation"></section>
+<div id="play" role="toolbar" aria-label="Display controls" hidden></div>
+<main id="land" hidden>
+  <header class="top"><a href="/" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a><b>Mind Maps and Workflows</b><a href="#g">Templates</a><a href="#uses">What it does</a><a class="keep" href="/">All tools</a></header>
+  <div class="hero">
+    <div>
+      <h1>Put your ideas on one page</h1>
+      <p>Make mind maps, workflows, charts, notice boards and quizzes in English, Arabic, Lisan al-Dawat or Urdu.</p>
+      <div class="start"><button class="p" id="h-map"><i class="ms">account_tree</i>New mind map</button><button id="h-flow"><i class="ms">schema</i>New workflow</button><button id="h-imp"><i class="ms">upload_file</i>Import</button></div>
+      <small>Free, with no login. Your work saves as you go.</small>
+    </div>
+    <div id="h-pic"></div>
+  </div>
+  <section class="part" id="mine" hidden><div class="line"><h2>My maps</h2><button id="m-all"></button></div><div class="cards" id="m-list"></div></section>
+  <section class="part" id="g">
+    <h2>Start from a template</h2>
+    <input type="search" id="g-q" placeholder="Search templates, such as timeline or budget" aria-label="Search templates and my maps">
+    <div id="g-cats"></div><div id="g-list"></div>
+  </section>
+  <section class="part" id="uses">
+    <h2>What you can do with a map</h2>
+    <div class="uses">
+      <div><i class="ms">share</i><h3 style="margin:4px 0">Share it</h3><p>Send a link to view, or a second link to edit. You can turn either off.</p></div>
+      <div><i class="ms">smart_display</i><h3 style="margin:4px 0">Play it on a screen</h3><p>It builds itself piece by piece on a TV or projector, and repeats.</p></div>
+      <div><i class="ms">school</i><h3 style="margin:4px 0">Learn from it</h3><p>Turn it into flashcards, a quiz, or cover the boxes and test yourself.</p></div>
+      <div><i class="ms">print</i><h3 style="margin:4px 0">Print it or move it</h3><p>Save a PDF or picture. Bring maps in from WiseMapping, Xmind or FreeMind.</p></div>
+    </div>
+  </section>
+  <footer class="foot">There is no login, so this browser holds the key to your maps. <button id="h-dev">Open them on another device</button>, and keep that link safe. Quran text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a>.</footer>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" hidden accept=".json,.mm,.opml,.xml,.wxml,.txt,.md,.xmind">
+<input type="file" id="pic" hidden accept="image/*">
+<script src="/static/js/anon-id.js"></script>
+<script src="/static/js/mindmap-data.js"></script>
+<script src="/static/js/mindmap-store.js"></script>
+<script src="/static/js/mindmap-files.js"></script>
+<script src="/static/js/mindmap-flow.js"></script>
+<script src="/static/js/mindmap-draw.js"></script>
+<script src="/static/js/mindmap-learn.js"></script>
+<script src="/static/js/mindmap-templates.js"></script>
+<script src="/static/js/mindmap-home.js"></script>
+<script src="/static/js/mindmap.js"></script>
+</body>
+</html>

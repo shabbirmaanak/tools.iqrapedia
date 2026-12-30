@@ -102,6 +102,85 @@ _WORD_RUN_RE = re.compile(r"[\w'\-]+", re.ASCII)
 _LSD_RUN_RE = re.compile(r"[؀-ۿ]+")
 
 
+def _render_word_forward(core: str) -> Tuple[str, str]:
+    """The per-word HTML span (or plain escaped text, for a fully-trusted
+    match) plus the plain converted text, for one English-phonetic word core.
+    Shared by convert_text (whole-phrase) and convert_word (single word, for
+    the word-by-word live endpoint) so their markup can never drift apart."""
+    converted, trust, candidates = transliterate_word(core)
+
+    if trust == "dictionary":
+        return _escape(converted), converted
+    if trust == "ambiguous":
+        options_json = html.escape(json.dumps(candidates, ensure_ascii=False), quote=True)
+        html_out = (
+            f'<span class="phonetic-ambiguous" data-word="{_escape(core)}" '
+            f'data-options="{options_json}" '
+            f'title="\'{_escape(core)}\' matches more than one word - click to choose which one">'
+            f'{_escape(converted)}</span>'
+        )
+        return html_out, converted
+    if trust == "community":
+        html_out = (
+            f'<span class="phonetic-community" data-word="{_escape(core)}" '
+            f'title="\'{_escape(core)}\' was added by the community, not yet reviewed - click to confirm or correct it">'
+            f'{_escape(converted)}</span>'
+        )
+        return html_out, converted
+    html_out = (
+        f'<span class="phonetic-unverified" data-word="{_escape(core)}" '
+        f'title="\'{_escape(core)}\' isn\'t in the dictionary yet - click to suggest the correct spelling">'
+        f'{_escape(converted)}</span>'
+    )
+    return html_out, converted
+
+
+def _render_word_reverse(core: str) -> Tuple[str, str]:
+    """Same as _render_word_forward, for one LSD-script word core (reverse
+    direction). Shared by convert_text_reverse and convert_word."""
+    converted, trust, candidates = transliterate_word_reverse(core)
+
+    if trust == "dictionary":
+        return _escape(converted), converted
+    if trust == "ambiguous":
+        options_json = html.escape(json.dumps(candidates, ensure_ascii=False), quote=True)
+        html_out = (
+            f'<span class="phonetic-ambiguous" data-word="{_escape(converted)}" data-lsd-word="{_escape(core)}" '
+            f'data-options="{options_json}" '
+            f'title="More than one accepted spelling - click to choose which one">'
+            f'{_escape(converted)}</span>'
+        )
+        return html_out, converted
+    if trust == "community":
+        html_out = (
+            f'<span class="phonetic-community" data-word="{_escape(converted)}" data-lsd-word="{_escape(core)}" '
+            f'title="Added by the community, not yet reviewed - click to confirm or correct it">'
+            f'{_escape(converted)}</span>'
+        )
+        return html_out, converted
+    html_out = (
+        f'<span class="phonetic-unverified" data-word="{_escape(converted)}" data-lsd-word="{_escape(core)}" '
+        f'title="Not in the dictionary yet - click to add the correct spelling">'
+        f'{_escape(converted)}</span>'
+    )
+    return html_out, converted
+
+
+def convert_word(word: str, direction: str) -> str:
+    """Single-word HTML conversion - the same markup convert_text/
+    convert_text_reverse produce per token. Used by the word-by-word live
+    endpoint: as the person finishes typing one word (a space or punctuation
+    mark after it), the client asks only for that word instead of resending
+    and reprocessing the whole phrase on every keystroke."""
+    if not word:
+        return ""
+    if direction == "reverse":
+        html_out, _ = _render_word_reverse(word)
+    else:
+        html_out, _ = _render_word_forward(word)
+    return html_out
+
+
 def convert_text(text: str) -> Dict[str, str]:
     """Forward direction over a full phrase, preserving whitespace/punctuation.
     Returns {"html": ..., "plainText": ...}."""
@@ -120,32 +199,9 @@ def convert_text(text: str) -> Dict[str, str]:
         if i >= len(matches):
             continue
         core = matches[i]
-
-        converted, trust, candidates = transliterate_word(core)
-        out_plain.append(converted)
-
-        if trust == "dictionary":
-            out_html.append(_escape(converted))
-        elif trust == "ambiguous":
-            options_json = _escape(json.dumps(candidates, ensure_ascii=False))
-            out_html.append(
-                f'<span class="phonetic-ambiguous" data-word="{_escape(core)}" '
-                f'data-options="{options_json}" '
-                f'title="\'{_escape(core)}\' matches more than one word - click to choose which one">'
-                f'{_escape(converted)}</span>'
-            )
-        elif trust == "community":
-            out_html.append(
-                f'<span class="phonetic-community" data-word="{_escape(core)}" '
-                f'title="\'{_escape(core)}\' was added by the community, not yet reviewed - click to confirm or correct it">'
-                f'{_escape(converted)}</span>'
-            )
-        else:
-            out_html.append(
-                f'<span class="phonetic-unverified" data-word="{_escape(core)}" '
-                f'title="\'{_escape(core)}\' isn\'t in the dictionary yet - click to suggest the correct spelling">'
-                f'{_escape(converted)}</span>'
-            )
+        html_out, plain_out = _render_word_forward(core)
+        out_html.append(html_out)
+        out_plain.append(plain_out)
 
     return {"html": "".join(out_html), "plainText": "".join(out_plain)}
 
@@ -168,31 +224,8 @@ def convert_text_reverse(text: str) -> Dict[str, str]:
         if i >= len(matches):
             continue
         core = matches[i]
-
-        converted, trust, candidates = transliterate_word_reverse(core)
-        out_plain.append(converted)
-
-        if trust == "dictionary":
-            out_html.append(_escape(converted))
-        elif trust == "ambiguous":
-            options_json = _escape(json.dumps(candidates, ensure_ascii=False))
-            out_html.append(
-                f'<span class="phonetic-ambiguous" data-word="{_escape(converted)}" data-lsd-word="{_escape(core)}" '
-                f'data-options="{options_json}" '
-                f'title="More than one accepted spelling - click to choose which one">'
-                f'{_escape(converted)}</span>'
-            )
-        elif trust == "community":
-            out_html.append(
-                f'<span class="phonetic-community" data-word="{_escape(converted)}" data-lsd-word="{_escape(core)}" '
-                f'title="Added by the community, not yet reviewed - click to confirm or correct it">'
-                f'{_escape(converted)}</span>'
-            )
-        else:
-            out_html.append(
-                f'<span class="phonetic-unverified" data-word="{_escape(converted)}" data-lsd-word="{_escape(core)}" '
-                f'title="Not in the dictionary yet - click to add the correct spelling">'
-                f'{_escape(converted)}</span>'
-            )
+        html_out, plain_out = _render_word_reverse(core)
+        out_html.append(html_out)
+        out_plain.append(plain_out)
 
     return {"html": "".join(out_html), "plainText": "".join(out_plain)}

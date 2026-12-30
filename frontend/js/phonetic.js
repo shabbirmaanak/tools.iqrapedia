@@ -1,10 +1,14 @@
 /**
  * Phonetic Typing Page Controller.
  * The dictionary (16,758-word base + community additions) lives only in our
- * database - nothing is shipped to the browser in bulk. As you type, this sends
- * the text to /api/phonetic/convert (debounced, with stale-request cancellation)
- * and renders back only the converted result. Wires the Add/Correct Word flow
- * into the shared suggestions pipeline (preset = "phonetic_dictionary").
+ * database - nothing is shipped to the browser in bulk. Conversion happens
+ * word by word as you finish each word (a space or punctuation mark after
+ * it): only newly-finished words not already in the client-side cache are
+ * sent to /api/phonetic/convert-words, so most keystrokes cost no network
+ * round trip at all and the word you're currently typing shows instantly,
+ * unconverted, until it's done - closer to how a phone keyboard feels.
+ * Wires the Add/Correct Word flow into the shared suggestions pipeline
+ * (preset = "phonetic_dictionary").
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -53,13 +57,150 @@ document.addEventListener('DOMContentLoaded', () => {
     const lsdField = document.getElementById('phonetic-word-lsd');
     const statusMsg = document.getElementById('phonetic-word-status-msg');
 
-    // Debounced server-side conversion: the dictionary lives only in our database,
-    // never sent to the browser. We send what's being typed and render back only
-    // the converted result. Debouncing avoids a request per keystroke; the abort
-    // controller cancels a stale in-flight request so an older response can't
-    // overwrite a newer one if replies arrive out of order.
-    let renderDebounceTimer = null;
-    let renderAbortController = null;
+    // Word-by-word live conversion: the dictionary lives only in our database,
+    // never sent to the browser, so every lookup still needs a request - but
+    // most keystrokes (the ones in the middle of typing a word) cost nothing
+    // at all. Only a word that has just been *finished* (a space or
+    // punctuation mark typed after it) is sent for conversion, one small
+    // request per newly-finished word, and the result is cached so retyping
+    // or editing around an already-converted word never re-fetches it. The
+    // word still being typed is shown exactly as typed - no lookup, no
+    // delay - until it's finished, the same way a phone keyboard only
+    // commits a suggestion once you move past the word.
+    //
+    // wordCache key: `${direction}\u0000${word}` -> converted HTML span.
+    // Unlike the old whole-text request, a word's result only ever depends
+    // on that word's own text and direction - never on what else is on the
+    // page - so several word-batches can be safely in flight at once and
+    // merged into the cache as each resolves; nothing here is ever stale or
+    // contradictory, so there's no need to cancel an older request just
+    // because a newer one started (doing so was an earlier bug: typing a
+    // second word while the first word's request was still in flight kept
+    // aborting it, so a fast typist's early words never finished
+    // converting). pendingFetches just avoids asking twice for a word
+    // that's already in flight.
+    const wordCache = new Map();
+    const pendingFetches = new Set();
+
+    // Mirrors backend/phonetic_engine.py's _WORD_RUN_RE / _LSD_RUN_RE exactly,
+    // so the client splits text into the same word-runs vs separator-runs the
+    // server would, and the two can never disagree about word boundaries.
+    const FORWARD_WORD_RE = /[A-Za-z0-9_'-]+/g;
+    const REVERSE_WORD_RE = /[\u0600-\u06FF]+/g;
+
+    function cacheKey(word) { return `${direction}\u0000${word}`; }
+
+    // Splits text into alternating {sep, word} tokens using the regex for the
+    // current direction. The very last word-run, if the text doesn't yet end
+    // with a trailing separator after it, is "pending" (still being typed) -
+    // not looked up, rendered as-is - unless forceAll is set, for the cases
+    // where the whole box was just replaced in one go (paste, direction
+    // swap, losing focus) rather than typed, so there's no "still typing"
+    // word to wait on.
+    function tokenize(text, forceAll) {
+        const re = direction === 'en-to-lsd' ? FORWARD_WORD_RE : REVERSE_WORD_RE;
+        re.lastIndex = 0;
+        const tokens = [];
+        let lastEnd = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+            if (m.index > lastEnd) tokens.push({ sep: text.slice(lastEnd, m.index) });
+            tokens.push({ word: m[0], complete: forceAll || m.index + m[0].length < text.length });
+            lastEnd = m.index + m[0].length;
+        }
+        if (lastEnd < text.length) tokens.push({ sep: text.slice(lastEnd) });
+        return tokens;
+    }
+
+    function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Renders synchronously from cache (zero network cost for anything
+    // already seen), then kicks a single batched request for whatever
+    // complete words aren't cached yet.
+    function renderPhoneticOutput(forceAll) {
+        if (!phoneticInput || !phoneticOutput) return;
+        const text = phoneticInput.value;
+        if (!text) {
+            phoneticOutput.innerHTML = '';
+            updateOpenConverterVisibility();
+            return;
+        }
+
+        const tokens = tokenize(text, forceAll);
+        const needed = [];
+        let html = '';
+        for (const t of tokens) {
+            if (t.sep !== undefined) { html += escapeHtml(t.sep); continue; }
+            if (!t.complete) { html += escapeHtml(t.word); continue; }
+            const key = cacheKey(t.word);
+            const cached = wordCache.get(key);
+            if (cached != null) {
+                html += cached;
+            } else {
+                html += escapeHtml(t.word);
+                if (!pendingFetches.has(key) && !needed.includes(t.word)) needed.push(t.word);
+            }
+        }
+        // Only touch the DOM when something actually changed. This matters
+        // beyond just avoiding pointless work: replacing innerHTML destroys
+        // and recreates every span, so a click landing on a word (which
+        // blurs the input, which calls this with forceAll) would otherwise
+        // detach the very span being clicked before the click event can
+        // bubble up to the delegated handler below - silently breaking the
+        // click-to-correct and ambiguous-picker UI. When nothing pending
+        // needed finalizing, forceAll produces identical html to what's
+        // already there, so this skips the replace and the click lands
+        // normally.
+        if (html !== phoneticOutput.innerHTML) {
+            phoneticOutput.innerHTML = html;
+        }
+        updateOpenConverterVisibility();
+
+        // If forceAll finalized a word that would otherwise still look
+        // "being typed" (the swap/paste/blur cases), remember that - and the
+        // exact text it applied to - so the eventual re-render once that
+        // word's fetch resolves still renders it finalized. Otherwise that
+        // later renderPhoneticOutput() call (with no forceAll of its own)
+        // would re-decide the trailing word is still being typed and ignore
+        // its now-cached value, leaving it stuck unconverted forever.
+        if (needed.length) fetchMissingWords(needed, forceAll ? text : null);
+    }
+
+    async function fetchMissingWords(words, forceAllTextSnapshot) {
+        const thisDirection = direction;
+        const keys = words.map(cacheKey);
+        keys.forEach(k => pendingFetches.add(k));
+        try {
+            const res = await fetch('/api/phonetic/convert-words', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    words,
+                    direction: thisDirection === 'en-to-lsd' ? 'forward' : 'reverse'
+                }),
+            });
+            const data = await res.json();
+            if (!data.success) return;
+            for (let i = 0; i < words.length; i++) {
+                const html = data.results[words[i]];
+                if (html !== undefined) wordCache.set(keys[i], html);
+            }
+            // The input may have moved on while this was in flight (more
+            // text typed, or even a direction swap); re-render from its
+            // *current* value either way - a harmless no-op if nothing
+            // relevant changed, and otherwise just fills in these words now
+            // that they're cached. Still forceAll if nothing has been typed
+            // since the fetch that needed it started.
+            const stillSameText = forceAllTextSnapshot !== null && phoneticInput.value === forceAllTextSnapshot;
+            renderPhoneticOutput(stillSameText);
+        } catch (e) {
+            console.error("Error converting phonetic word(s):", e);
+        } finally {
+            keys.forEach(k => pendingFetches.delete(k));
+        }
+    }
 
     // The "Open in Converter" hand-off only ever makes sense with real
     // Lisanul Dawat script in hand -- which box holds that depends on which
@@ -73,48 +214,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btn) btn.classList.toggle('hidden', !getLsdScriptText().trim());
     }
 
-    function renderPhoneticOutput() {
-        if (!phoneticInput || !phoneticOutput) return;
-        if (renderDebounceTimer) clearTimeout(renderDebounceTimer);
-        if (!phoneticInput.value) {
-            if (renderAbortController) renderAbortController.abort();
-            phoneticOutput.innerHTML = '';
-            updateOpenConverterVisibility();
-            return;
-        }
-        renderDebounceTimer = setTimeout(doRenderPhoneticOutput, 120);
-    }
-
-    async function doRenderPhoneticOutput() {
-        const text = phoneticInput.value;
-        if (!text) {
-            phoneticOutput.innerHTML = '';
-            updateOpenConverterVisibility();
-            return;
-        }
-        if (renderAbortController) renderAbortController.abort();
-        renderAbortController = new AbortController();
-        try {
-            const res = await fetch('/api/phonetic/convert', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    text,
-                    direction: direction === 'en-to-lsd' ? 'forward' : 'reverse'
-                }),
-                signal: renderAbortController.signal
-            });
-            const data = await res.json();
-            if (data.success) {
-                phoneticOutput.innerHTML = data.html;
-            }
-        } catch (e) {
-            if (e.name !== 'AbortError') console.error("Error converting phonetic text:", e);
-        } finally {
-            updateOpenConverterVisibility();
-        }
-    }
-
     if (phoneticInput) {
         phoneticInput.addEventListener('input', () => {
             renderPhoneticOutput();
@@ -123,6 +222,16 @@ document.addEventListener('DOMContentLoaded', () => {
             // debounced fetch above.
             updateOpenConverterVisibility();
         });
+        // A paste replaces a chunk of text in one go rather than being typed
+        // letter by letter, so there's no "still typing the last word" to
+        // wait on - convert everything, the pasted last word included.
+        phoneticInput.addEventListener('paste', () => {
+            setTimeout(() => renderPhoneticOutput(true), 0);
+        });
+        // Leaving the box (done typing, e.g. tabbing away or about to copy)
+        // finalizes whatever word was left hanging mid-type, the same way a
+        // phone keyboard commits your last word once you move on.
+        phoneticInput.addEventListener('blur', () => renderPhoneticOutput(true));
     }
 
     if (btnSwapDirection) {
@@ -133,7 +242,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const prevOutputText = phoneticOutput.textContent;
             phoneticInput.value = prevOutputText || '';
             applyDirectionUI();
-            renderPhoneticOutput();
+            // The whole box was just replaced, not typed - no trailing word
+            // is "still being typed", so convert it in full right away.
+            renderPhoneticOutput(true);
             updateOpenConverterVisibility();
         });
     }

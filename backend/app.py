@@ -35,12 +35,15 @@ from backend import db
 from backend import geoip
 from backend import phonetic_engine
 from backend import lisanly_db
+from backend import mindmap
 
 app = FastAPI(
     title="Lisan al Dawat Alkanz Unicode Document Converter",
     description="Non-AI Deterministic Converter for Alkanz, Kanzmarjan, and Unicode Lisan al Dawat documents.",
     version="2.0.0"
 )
+
+app.include_router(mindmap.router)
 
 ADMIN_EMAIL = os.environ.get("LSD_ADMIN_EMAIL", "").strip().lower()
 ADMIN_PASSWORD_HASH = os.environ.get("LSD_ADMIN_PASSWORD_HASH", "")
@@ -119,6 +122,7 @@ _ERROR_TOOL_PATH_PREFIXES = [
     ("/api/add-page-numbers", "pagination"),
     ("/api/phonetic", "phonetic"),
     ("/api/lisanly", "lisanly"),
+    ("/api/mindmap", "mindmap"),
     ("/api/suggestions", "converter"),
     ("/api/rules/community", "converter"),
     ("/api/handwriting-samples", "converter"),
@@ -315,6 +319,16 @@ class ExportDocxLayoutRequest(BaseModel):
     font_size: int = 14
 
 
+def _describe_mindmap_caller(request: Request) -> Tuple[str, Dict[str, Any]]:
+    network = hmac.new(USAGE_SALT.encode("utf-8"), f"map:{_client_ip(request)}".encode("utf-8"), hashlib.sha256)
+    return network.hexdigest()[:16], {
+        "user_hash": _user_hash(request), "is_admin": _is_admin_device(request), **_geo_kwargs(request),
+    }
+
+
+mindmap.describe_caller = _describe_mindmap_caller
+
+
 @app.get("/api/presets")
 async def get_presets():
     """Returns available keyboard conversion presets and default mapping rules."""
@@ -433,6 +447,7 @@ FEEDBACK_TOOL_LABELS = {
     "phonetic": "Phonetic Typing",
     "lisanly": "Lisanly (external tool)",
     "abjad": "Abjad Calculator",
+    "mindmap": "Mind Map",
     "general": "General feedback / whole website",
     "new_idea": "A new tool idea",
 }
@@ -548,6 +563,36 @@ async def phonetic_convert(req: PhoneticConvertRequest, request: Request):
     return JSONResponse(content={"success": True, "html": result["html"], "plainText": result["plainText"]})
 
 
+class PhoneticConvertWordsRequest(BaseModel):
+    words: List[str]
+    direction: Optional[str] = "forward"
+
+
+@app.post("/api/phonetic/convert-words")
+async def phonetic_convert_words(req: PhoneticConvertWordsRequest, request: Request):
+    """Word-by-word live conversion: given the handful of words the person has
+    just finished typing (space or punctuation after them), returns only
+    their converted HTML spans - the same markup /convert produces per token -
+    so the Phonetic Typing page can render each word as soon as it's done
+    instead of resending and reprocessing the whole phrase on every
+    keystroke. Pairs with a client-side cache, so a request is only made for
+    words not already converted this session."""
+    if len(req.words) > 200:
+        raise HTTPException(status_code=400, detail="Too many words in one request.")
+    if sum(len(w) for w in req.words) > 2000:
+        raise HTTPException(status_code=400, detail="Words are too long.")
+    results: Dict[str, str] = {}
+    for w in req.words:
+        if not w or w in results:
+            continue
+        results[w] = phonetic_engine.convert_word(w, req.direction or "forward")
+    db.log_usage(
+        "phonetic", bytes_in=sum(len(w.encode("utf-8")) for w in req.words), units=len(results), unit_label="words",
+        user_hash=_user_hash(request), is_admin=_is_admin_device(request), **_geo_kwargs(request),
+    )
+    return JSONResponse(content={"success": True, "results": results})
+
+
 @app.get("/api/admin/suggestions")
 async def admin_list_suggestions(status: Optional[str] = None, x_admin_token: Optional[str] = Header(default=None)):
     require_admin(x_admin_token)
@@ -565,41 +610,36 @@ TOOL_DISPLAY_NAMES = {
     "lisanly_extension": "Lisanly Browser Extension (downloads)",
     "lisanly_keyboard": "Lisanly Android Keyboard (downloads)",
     "abjad": "Abjad Calculator",
+    "mindmap": "Mind Map",
 }
 
 
 @app.get("/api/admin/usage-summary")
 async def admin_usage_summary(x_admin_token: Optional[str] = Header(default=None)):
+    """Per-tool usage totals for the Usage Stats panel. Every tool gets the
+    same shape: its overall totals, its open-error count, and (only when it
+    actually logs more than one kind of action - e.g. Abjad's saves, copies,
+    share cards, arabic checks, number conversions) a per-action breakdown,
+    so no single tool needs its own bespoke admin panel for this."""
     require_admin(x_admin_token)
-    rows = db.get_usage_summary()
-    sessions = db.get_usage_sessions()
+    # Four independent DB round-trips (was two, before the action breakdown
+    # and open-errors count were added here) - run them concurrently via
+    # threads rather than back to back, so adding more detail to this panel
+    # doesn't keep adding to how long it takes to load.
+    rows, sessions, actions_by_tool, error_counts = await asyncio.gather(
+        asyncio.to_thread(db.get_usage_summary),
+        asyncio.to_thread(db.get_usage_sessions),
+        asyncio.to_thread(db.get_action_breakdown_all_tools),
+        asyncio.to_thread(db.get_error_counts, unresolved_only=True),
+    )
     for row in rows:
-        row["display_name"] = TOOL_DISPLAY_NAMES.get(row["tool"], row["tool"])
-        row["sessions"] = sessions.get(row["tool"], 0)
+        tool = row["tool"]
+        row["display_name"] = TOOL_DISPLAY_NAMES.get(tool, tool)
+        row["sessions"] = sessions.get(tool, 0)
+        row["open_errors"] = error_counts.get(tool, 0)
+        actions = actions_by_tool.get(tool, [])
+        row["actions"] = actions if len(actions) > 1 else []
     return JSONResponse(content={"success": True, "tools": rows})
-
-
-@app.get("/api/admin/abjad-stats")
-async def admin_abjad_stats(x_admin_token: Optional[str] = Header(default=None)):
-    """Dedicated Abjad panel: the generic usage-summary row for the tool
-    (total uses, distinct people, sessions) plus the per-action breakdown
-    (saves, copies, share cards, arabic checks, number conversions) that
-    usage-summary collapses away, and its open-error count."""
-    require_admin(x_admin_token)
-    summary_rows = db.get_usage_summary()
-    sessions = db.get_usage_sessions()
-    overall = next((r for r in summary_rows if r["tool"] == "abjad"), None)
-    if overall:
-        overall["sessions"] = sessions.get("abjad", 0)
-    actions = db.get_abjad_action_breakdown()
-    error_counts = db.get_error_counts(unresolved_only=True)
-    open_errors = error_counts.get("abjad", 0)
-    return JSONResponse(content={
-        "success": True,
-        "overall": overall,
-        "actions": actions,
-        "open_errors": open_errors,
-    })
 
 
 @app.get("/api/admin/blob-health")
@@ -2131,6 +2171,14 @@ async def read_abjad():
     if os.path.exists(abjad_file):
         return FileResponse(abjad_file)
     return {"message": "Abjad calculator page not found."}
+
+
+@app.get("/mindmap")
+async def read_mindmap():
+    mindmap_file = os.path.join(frontend_dir, "mindmap.html")
+    if os.path.exists(mindmap_file):
+        return FileResponse(mindmap_file)
+    return {"message": "Mind map page not found."}
 
 
 @app.post("/api/lisanly/check")

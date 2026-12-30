@@ -126,6 +126,10 @@
       "dest": "/frontend/chogadiya/index.html"
     },
     {
+      "src": "/mindmap",
+      "dest": "/frontend/mindmap.html"
+    },
+    {
       "src": "/(.*)",
       "dest": "/frontend/index.html"
     }
