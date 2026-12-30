@@ -29,6 +29,8 @@ const Home = (() => {
     each('[data-d]', async (b, d) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = Store.index[d.d].role === 'owner' ? 'Delete for good?' : 'Remove?'; return; } b.disabled = true; try { await Store.remove(d.d); on.gone(d.d); } catch (e) { on.say(e.message); } mine(); });
   }
 
+  // Scrolled by hand: a # address would count as a Back step.
+  box.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute('href').slice(1)).scrollIntoView(); });
   let typing = 0;
   $('g-q').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { query = $('g-q').value.trim(); gallery(); mine(); }, 120); };
   $('h-map').onclick = () => on.make(Templates.get('blank-mind-map')); $('h-flow').onclick = () => on.make(Templates.get('blank-workflow'));
