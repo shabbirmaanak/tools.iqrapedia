@@ -161,6 +161,15 @@ globalThis.tailwind.config = {
         .bar em.out { color: inherit; }
         .fr b { text-align: right; font-variant-numeric: tabular-nums; }
 
+        .rg { background: var(--abjad-card); border: 1px solid var(--abjad-line); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; direction: rtl; }
+        .rg-core { display: flex; align-items: baseline; gap: 8px; }
+        .rg-core .ar { font-size: 22px; color: var(--abjad-primary); }
+        .rg-core small { font-size: 12px; color: var(--abjad-mute); direction: ltr; }
+        .rg-members { display: flex; flex-wrap: wrap; gap: 8px; }
+        .rg-word { background: var(--abjad-surface-2); border-radius: 6px; padding: 4px 10px; font-size: 16px; display: inline-flex; align-items: center; gap: 6px; }
+        .rg-word b { font-size: 13px; color: var(--abjad-mute); font-variant-numeric: tabular-nums; direction: ltr; }
+        .rg-total { font-size: 13px; color: var(--abjad-mute); direction: ltr; text-align: right; }
+
         .chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px,1fr)); gap: 8px; direction: rtl; }
         .ch { border: 1px solid var(--abjad-line); border-radius: 8px; text-align: center; padding: 4px 0 6px; background: var(--abjad-card); }
         .ch .ar { font-size: 26px; line-height: 1.4; display: block; }
@@ -382,6 +391,17 @@ globalThis.tailwind.config = {
                 <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">How often each letter appears, its value, and its subtotal.</p>
             </div>
             <div class="freq-grid" id="freq"></div>
+
+            <div class="pt-gutter-sm border-t border-light-outline-variant">
+                <h3 class="font-headline text-title-md text-light-on-surface flex items-center gap-gutter-xs">Grouped by root <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">تجميع حسب الجذر</span></h3>
+                <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Words above that share an approximate root, with their combined value.</p>
+                <div id="rootGroups" class="mt-gutter-sm flex flex-col gap-gutter-sm"></div>
+                <details class="mt-gutter-sm text-body-md text-light-on-surface-variant">
+                    <summary class="cursor-pointer">What this does and doesn't do</summary>
+                    <p class="mt-gutter-xs">It strips a handful of common prefixes (ال and the single-letter و ف ب ل before it) and suffixes (ون، ين، ات، ية، ها، هم، كم، نا، ة and the like), then groups words left with the same remaining letters. It is a simple affix-stripping heuristic, not real morphological analysis.</p>
+                    <p class="mt-gutter-xs">It can group unrelated words that happen to end up with the same letters, and it will miss genuinely related words with an irregular (weak-letter) root. Treat a grouping as a starting point to check, not a ruling.</p>
+                </details>
+            </div>
         </section>
 
         <!-- Number to letters + Saved -->
@@ -439,6 +459,17 @@ globalThis.tailwind.config = {
                 </label>
             </div>
             <p class="font-body text-body-md text-light-on-surface-variant">Urdu and Lisan al-Dawat letters count as their Arabic source: پ as ب, چ as ج, ژ as ز, گ and ک as ك, ٹ as ت, ڈ as د, ڑ as ر, ں as ن, ہ and ھ as ه, ی and ے as ي.</p>
+        </section>
+
+        <!-- Bookmarklet -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Quick lookup anywhere</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant">A tiny bookmark that works on any page: select Arabic text, click it, and see the abjad value right there &mdash; nothing leaves your browser, same as this page. It uses the default (Mashriqi) values and ignores every rule toggle above; come back here for anything more precise.</p>
+            <div class="row items-center flex-wrap gap-gutter-sm">
+                <a id="bookmarkletLink" href="#" class="btn pri" draggable="true" onclick="return false" title="Drag me to your bookmarks bar">&#128269; Abjad value</a>
+                <span class="font-body text-body-md text-light-on-surface-variant">&larr; drag this to your bookmarks bar</span>
+                <button class="btn" id="bookmarkletCopy">Copy the code instead</button>
+            </div>
         </section>
     </main>
 

@@ -275,6 +275,7 @@
 
     renderStats(allTokens, words);
     renderFrequency(allTokens);
+    renderRootGroups(words);
     renderChart();
     $("o-m").setAttribute("aria-pressed", state.order === "m");
     $("o-g").setAttribute("aria-pressed", state.order === "g");
@@ -347,6 +348,63 @@
           })
           .join("")
       : '<p class="empty">Nothing to count yet.</p>';
+  }
+
+  // A simple affix-stripping heuristic, not real morphological analysis: it
+  // only knows the definite article, a handful of single-letter clitics,
+  // and the common suffix morphemes below. Documented as approximate in the
+  // UI's own disclosure (see abjad.html) rather than passed off as a true
+  // root extractor.
+  // "ك" (kaf of comparison, "like") is deliberately left out: it starts far
+  // more real roots (كتب، كرم، كذب...) than it ever appears as a clitic, so
+  // stripping it would chop more roots than it would correctly identify.
+  const ROOT_CLITIC_PREFIXES = ["و", "ف", "ب", "ل"];
+  const ROOT_SUFFIXES = ["ية", "ات", "ون", "ين", "هن", "هم", "كم", "تن", "تم", "نا", "ها", "وا", "ان", "ة"];
+
+  function deriveRootCore(letters) {
+    let s = letters;
+    if (s.length > 4 && ROOT_CLITIC_PREFIXES.includes(s[0]) && s.slice(1, 3) === "ال") {
+      s = s.slice(3);
+    } else if (s.length > 3 && s.slice(0, 2) === "ال") {
+      s = s.slice(2);
+    } else if (s.length > 3 && ROOT_CLITIC_PREFIXES.includes(s[0])) {
+      s = s.slice(1);
+    }
+    for (const suf of ROOT_SUFFIXES) {
+      if (s.length - suf.length >= 2 && s.endsWith(suf)) {
+        s = s.slice(0, s.length - suf.length);
+        break;
+      }
+    }
+    return s.length >= 2 ? s : letters;
+  }
+
+  function renderRootGroups(words) {
+    const container = $("rootGroups");
+    if (!container) return;
+    const groups = {};
+    words.forEach((w) => {
+      const letters = w.map((t) => t.ch).join("");
+      if (letters.length < 2) return;
+      const core = deriveRootCore(letters);
+      const value = w.reduce((sum, t) => sum + t.value, 0);
+      (groups[core] || (groups[core] = [])).push({ letters, value });
+    });
+    const shared = Object.entries(groups).filter(([, members]) => members.length > 1);
+    if (!shared.length) {
+      container.innerHTML = '<p class="empty">No shared roots found among these words.</p>';
+      return;
+    }
+    shared.sort((a, b) => b[1].length - a[1].length);
+    container.innerHTML = shared
+      .map(([core, members]) => {
+        const total = members.reduce((sum, m) => sum + m.value, 0);
+        const chips = members
+          .map((m) => `<span class="rg-word" lang="ar">${esc(m.letters)} <b>${fmt(m.value)}</b></span>`)
+          .join("");
+        return `<div class="rg"><div class="rg-core"><span class="ar" lang="ar">${esc(core)}</span><small>approx. root, ${members.length} words</small></div><div class="rg-members">${chips}</div><div class="rg-total">combined ${fmt(total)}</div></div>`;
+      })
+      .join("");
   }
 
   function renderChart() {
@@ -1013,6 +1071,35 @@
     }
   }
 
+  // Builds the "select text anywhere, see its abjad value" bookmarklet from
+  // the same MASHRIQI table the calculator itself uses, so the two can
+  // never drift apart. It is deliberately a fixed snapshot (Mashriqi order,
+  // no rule toggles): a bookmarklet is run on pages this site does not
+  // control, so it has to stay self-contained rather than loading anything.
+  function buildBookmarkletHref() {
+    const src =
+      "(function(){" +
+      "var V=" + JSON.stringify(MASHRIQI) + ";" +
+      "var t=(window.getSelection&&String(window.getSelection()))||'';" +
+      "if(!t.trim())t=window.prompt('Text to calculate (Abjad):','')||'';" +
+      "if(!t.trim())return;" +
+      "var s=0,n=0;" +
+      "for(var i=0;i<t.length;i++){var c=t[i];if(V[c]!=null){s+=V[c];n++;}}" +
+      "alert(n?('Abjad value: '+s+' ('+n+' letters, Mashriqi order, default rules)\\n\\nFor rules, tarikh and more: " + SITE_CONFIG.siteUrl + "'):'No Arabic letters found in the selection.');" +
+      "})();";
+    return "javascript:" + encodeURIComponent(src);
+  }
+
+  function initBookmarklet() {
+    const link = $("bookmarkletLink");
+    const copyBtn = $("bookmarkletCopy");
+    if (!link || !copyBtn) return;
+    const href = buildBookmarkletHref();
+    link.setAttribute("href", href);
+    link.addEventListener("dragstart", () => logUsage("bookmarklet"));
+    copyBtn.addEventListener("click", () => { copyToClipboard(href); logUsage("bookmarklet"); });
+  }
+
   function init() {
     applyDisplaySettings();
     renderRules();
@@ -1020,6 +1107,7 @@
     guarded("render", renderMain)();
     initTarikh();
     initEvents();
+    initBookmarklet();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
