@@ -215,11 +215,6 @@ globalThis.tailwind.config = {
                         <span class="hidden lg:inline flex-1 text-left">Lisanly Words</span>
                         <span class="lg:hidden">Lisanly</span>
                     </button>
-                    <button data-tab="abjad" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">calculate</span>
-                        <span class="hidden lg:inline flex-1 text-left">Abjad</span>
-                        <span class="lg:hidden">Abjad</span>
-                    </button>
                 </nav>
 
                 <div class="hidden lg:block pt-gutter-md border-t border-light-primary-container w-full">
@@ -266,40 +261,26 @@ globalThis.tailwind.config = {
             </header>
 
             <!-- Overview KPI strip -->
-            <div id="overview-strip" class="px-gutter-md sm:px-gutter-xl pt-gutter-lg grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-gutter-md">
-                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
+            <div id="overview-strip" class="px-gutter-md sm:px-gutter-xl pt-gutter-lg grid grid-cols-2 sm:grid-cols-3 gap-gutter-md">
+                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm" data-tabs="suggestions">
                     <div class="w-9 h-9 rounded-sm bg-light-secondary-container/30 text-light-secondary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">lightbulb</span></div>
                     <div class="min-w-0">
                         <div id="kpi-pending-suggestions" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-8 h-5">&nbsp;</div>
                         <div class="font-body text-label-sm text-light-on-surface-variant truncate">Pending suggestions</div>
                     </div>
                 </div>
-                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
+                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm" data-tabs="feedback">
                     <div class="w-9 h-9 rounded-sm bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">chat_bubble</span></div>
                     <div class="min-w-0">
                         <div id="kpi-new-feedback" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-8 h-5">&nbsp;</div>
                         <div class="font-body text-label-sm text-light-on-surface-variant truncate">New feedback</div>
                     </div>
                 </div>
-                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
+                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm" data-tabs="handwriting">
                     <div class="w-9 h-9 rounded-sm bg-light-secondary-container/30 text-light-secondary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">draw</span></div>
                     <div class="min-w-0">
                         <div id="kpi-pending-handwriting" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-8 h-5">&nbsp;</div>
                         <div class="font-body text-label-sm text-light-on-surface-variant truncate">Pending handwriting</div>
-                    </div>
-                </div>
-                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
-                    <div class="w-9 h-9 rounded-sm bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">ads_click</span></div>
-                    <div class="min-w-0">
-                        <div id="kpi-total-uses" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-10 h-5">&nbsp;</div>
-                        <div class="font-body text-label-sm text-light-on-surface-variant truncate">Total uses (all time)</div>
-                    </div>
-                </div>
-                <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
-                    <div class="w-9 h-9 rounded-sm bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-title-md" aria-hidden="true">group</span></div>
-                    <div class="min-w-0">
-                        <div id="kpi-total-people" class="font-mono text-title-lg text-light-on-surface tabular-nums skeleton rounded w-10 h-5">&nbsp;</div>
-                        <div class="font-body text-label-sm text-light-on-surface-variant truncate">Distinct people (est.)</div>
                     </div>
                 </div>
                 <div class="kpi-card bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-sm">
@@ -480,27 +461,6 @@ globalThis.tailwind.config = {
                     </div>
                 </div>
 
-                <div id="panel-abjad" class="hidden flex-col gap-gutter-lg">
-                    <div id="abjad-totals" class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md"></div>
-
-                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-                        <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">insights</span> What people do with it</h3>
-                        <p class="font-body text-label-sm text-light-on-surface-variant">Counts only, by action &mdash; never the Arabic text anyone typed. Abjad runs entirely in the browser, so this is logged from the page itself the same way the Lisanly extension and keyboard log their download clicks.</p>
-                        <div id="abjad-action-bars" class="flex flex-col gap-gutter-sm"></div>
-                        <p id="abjad-actions-empty-msg" class="hidden font-body text-body-md text-light-on-surface-variant text-center py-gutter-md">No actions logged yet.</p>
-                    </div>
-
-                    <div id="abjad-error-card" class="hidden bg-light-error-container/20 border border-light-error-container rounded-md p-gutter-md flex items-center gap-gutter-sm">
-                        <span class="material-symbols-outlined text-title-lg text-light-error" aria-hidden="true">warning</span>
-                        <div class="font-body text-body-md text-light-on-surface">
-                            <span id="abjad-error-count" class="font-bold"></span> open problem(s) logged for Abjad &mdash;
-                            <button id="abjad-error-link" class="text-light-primary underline hover:no-underline">see them in Tool Health</button>.
-                        </div>
-                    </div>
-
-                    <p id="abjad-error-msg" class="hidden text-center font-body text-body-md text-light-error py-gutter-md"></p>
-                </div>
-
             </main>
         </div>
     </div>
@@ -535,6 +495,7 @@ globalThis.tailwind.config = {
         document.getElementById('login-screen').classList.add('hidden');
         document.getElementById('app').classList.remove('hidden');
         document.getElementById('app').classList.add('lg:flex');
+        activateTab('suggestions');
         loadOverview();
     }
 
@@ -610,7 +571,6 @@ globalThis.tailwind.config = {
         else if (activeTab === 'health') return loadToolHealth();
         else if (activeTab === 'upload') return loadUploadTargets();
         else if (activeTab === 'lisanly-words') return loadLisanlyWords();
-        else if (activeTab === 'abjad') return loadAbjadStats();
         else return loadUsageStats();
     }
 
@@ -622,7 +582,6 @@ globalThis.tailwind.config = {
         health: { title: 'Tool Health', subtitle: 'Real-time errors and dependency status across every tool' },
         upload: { title: 'Upload Content', subtitle: "Add corrections straight into a tool's database" },
         'lisanly-words': { title: 'Lisanly Words', subtitle: "Which words Lisanly's checker flags most often" },
-        abjad: { title: 'Abjad', subtitle: 'Usage of the Abjad calculator, letter by letter' },
     };
 
     const STATUS_OPTIONS_BY_TAB = {
@@ -639,11 +598,10 @@ globalThis.tailwind.config = {
     const panelHealth = document.getElementById('panel-health');
     const panelUpload = document.getElementById('panel-upload');
     const panelLisanlyWords = document.getElementById('panel-lisanly-words');
-    const panelAbjad = document.getElementById('panel-abjad');
     const statusFilter = document.getElementById('status-filter');
     const overviewStrip = document.getElementById('overview-strip');
-    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords, abjad: panelAbjad };
-    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words', 'abjad'];
+    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords };
+    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words'];
 
     function activateTab(name) {
         activeTab = name;
@@ -666,6 +624,15 @@ globalThis.tailwind.config = {
         }
         document.getElementById('page-title').textContent = TAB_META[name].title;
         document.getElementById('page-subtitle').textContent = TAB_META[name].subtitle;
+        // Each KPI card in the overview strip only matters on some tabs
+        // (e.g. "Pending suggestions" has nothing to do with the Feedback
+        // tab) - show only the ones relevant to the active tab instead of
+        // the same full strip, repeated identically, everywhere it appears.
+        // Cards with no data-tabs (just "Open problems") always show.
+        document.querySelectorAll('#overview-strip .kpi-card').forEach(card => {
+            const tabs = card.dataset.tabs;
+            card.classList.toggle('hidden', !!tabs && !tabs.split(' ').includes(name));
+        });
         refreshActiveTab();
     }
 
@@ -673,32 +640,25 @@ globalThis.tailwind.config = {
 
     async function loadOverview() {
         try {
-            const [sugRes, hwRes, fbRes, usageRes, errRes] = await Promise.all([
+            const [sugRes, hwRes, fbRes, errRes] = await Promise.all([
                 adminFetch('/api/admin/suggestions?status=pending'),
                 adminFetch('/api/admin/handwriting-samples?status=pending'),
                 adminFetch('/api/admin/feedback?status=new'),
-                adminFetch('/api/admin/usage-summary'),
                 adminFetch('/api/admin/errors'),
             ]);
             const sugData = await sugRes.json().catch(() => ({}));
             const hwData = await hwRes.json().catch(() => ({}));
             const fbData = await fbRes.json().catch(() => ({}));
-            const usageData = await usageRes.json().catch(() => ({}));
             const errData = await errRes.json().catch(() => ({}));
 
             const pendingSug = (sugData.suggestions || []).length;
             const pendingHw = (hwData.samples || []).length;
             const newFeedback = (fbData.feedback || []).length;
-            const tools = usageData.tools || [];
-            const totalEvents = tools.reduce((s, t) => s + t.events, 0);
-            const totalPeople = tools.reduce((s, t) => s + t.unique_users, 0);
             const openErrors = (errData.errors || []).length;
 
             setKpi('kpi-pending-suggestions', formatNumber(pendingSug));
             setKpi('kpi-pending-handwriting', formatNumber(pendingHw));
             setKpi('kpi-new-feedback', formatNumber(newFeedback));
-            setKpi('kpi-total-uses', formatNumber(totalEvents));
-            setKpi('kpi-total-people', formatNumber(totalPeople));
             setKpi('kpi-open-errors', formatNumber(openErrors));
             setBadge('badge-suggestions', pendingSug);
             setBadge('badge-handwriting', pendingHw);
@@ -1643,7 +1603,14 @@ globalThis.tailwind.config = {
     document.getElementById('lisanly-words-search').addEventListener('input', renderLisanlyWordsTable);
     document.getElementById('lisanly-words-type-filter').addEventListener('change', renderLisanlyWordsTable);
 
-    const ABJAD_ACTION_LABELS = {
+    // unit_label -> friendly text, for any tool whose actions breakdown
+    // (see renderToolUsageCard) needs a nicer label than the raw value
+    // logged by its frontend. Only Abjad's logUsage calls need this today
+    // (frontend/js/abjad.js), but it's keyed by label text, not by tool, so
+    // any other tool that starts logging multiple action types can add its
+    // own labels here too instead of needing a bespoke panel like Abjad
+    // used to have.
+    const ACTION_LABELS = {
         'saves': 'Saved a calculation',
         'copies': 'Copied a result',
         'share cards': 'Made a share card',
@@ -1652,64 +1619,19 @@ globalThis.tailwind.config = {
         'bookmarklet': 'Installed the quick-lookup bookmarklet',
     };
 
-    document.getElementById('abjad-error-link').addEventListener('click', () => {
+    async function jumpToToolHealth(tool) {
+        // Switching tabs kicks off its own (fire-and-forget) loadToolHealth(),
+        // which is what actually populates <option>s in the tool filter - a
+        // fixed setTimeout before checking for them just guesses how long
+        // that takes, and Turso's real per-request latency (routinely
+        // 700ms-1.4s, see /api/admin/usage-summary) can easily outlast a
+        // 300ms guess. Awaiting our own call instead removes the guesswork.
         document.querySelector('[data-tab="health"]').click();
-        setTimeout(() => {
-            const sel = document.getElementById('errors-tool-filter');
-            if (sel.querySelector('option[value="abjad"]')) { sel.value = 'abjad'; loadToolHealth(); }
-        }, 300);
-    });
-
-    async function loadAbjadStats() {
-        const totalsEl = document.getElementById('abjad-totals');
-        const barsEl = document.getElementById('abjad-action-bars');
-        const emptyEl = document.getElementById('abjad-actions-empty-msg');
-        const errorEl = document.getElementById('abjad-error-msg');
-        const errorCard = document.getElementById('abjad-error-card');
-        totalsEl.innerHTML = '';
-        barsEl.innerHTML = '';
-        emptyEl.classList.add('hidden');
-        errorCard.classList.add('hidden');
-        errorEl.classList.add('hidden');
-        try {
-            const res = await adminFetch('/api/admin/abjad-stats');
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.detail || 'Request failed.');
-
-            const overall = data.overall;
-            renderTotalCard(totalsEl, 'ads_click', 'Total uses', formatNumber(overall ? overall.events : 0), 'excl. your own devices');
-            renderTotalCard(totalsEl, 'event_available', 'Sessions', formatNumber(overall ? overall.sessions : 0), '30-min-gap visits');
-            renderTotalCard(totalsEl, 'group', 'Distinct people (est.)', formatNumber(overall ? overall.unique_users : 0), 'by hashed device');
-            renderTotalCard(totalsEl, 'schedule', 'Last used', overall && overall.last_used ? timeAgo(overall.last_used) : 'never', 'most recent action');
-
-            const actions = data.actions || [];
-            if (!actions.length) {
-                emptyEl.classList.remove('hidden');
-            } else {
-                const maxEvents = Math.max(...actions.map(a => a.events), 1);
-                actions.forEach((a, i) => {
-                    const pct = Math.max(4, Math.round((a.events / maxEvents) * 100));
-                    const color = TOOL_COLORS[i % TOOL_COLORS.length];
-                    const label = ABJAD_ACTION_LABELS[a.unit_label] || a.unit_label || 'Other';
-                    const row = document.createElement('div');
-                    row.className = 'flex items-center gap-gutter-sm font-body text-label-sm';
-                    row.innerHTML = `
-                        <span class="w-48 shrink-0 text-light-on-surface truncate" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
-                        <span class="flex-1 bg-light-surface-container rounded-full h-2.5 overflow-hidden"><span class="block h-full rounded-full" style="width:${pct}%; background:${color}"></span></span>
-                        <span class="w-28 text-right text-light-on-surface-variant shrink-0">${formatNumber(a.events)} &middot; ${formatNumber(a.unique_users)} people</span>
-                    `;
-                    barsEl.appendChild(row);
-                });
-            }
-
-            if (data.open_errors > 0) {
-                document.getElementById('abjad-error-count').textContent = formatNumber(data.open_errors);
-                errorCard.classList.remove('hidden');
-                errorCard.classList.add('flex');
-            }
-        } catch (e) {
-            errorEl.textContent = e.message || 'Network error.';
-            errorEl.classList.remove('hidden');
+        await loadToolHealth();
+        const sel = document.getElementById('errors-tool-filter');
+        if (sel.querySelector(`option[value="${tool}"]`)) {
+            sel.value = tool;
+            await loadToolHealth();
         }
     }
 
@@ -1825,7 +1747,33 @@ globalThis.tailwind.config = {
                 </div>
             </div>
             ${t.admin_events ? `<p class="font-body text-label-sm text-light-outline flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md" aria-hidden="true">smartphone</span>${formatNumber(t.admin_events)} more use${t.admin_events === 1 ? '' : 's'} from your own registered devices (not counted above)</p>` : ''}
+            ${t.open_errors > 0 ? `
+                <button class="tool-error-link text-left font-body text-label-sm text-light-error flex items-center gap-gutter-xs hover:underline">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">warning</span>${formatNumber(t.open_errors)} open problem${t.open_errors === 1 ? '' : 's'} logged &mdash; see them in Tool Health
+                </button>
+            ` : ''}
         `;
+        if (t.actions && t.actions.length > 1) {
+            const maxEvents = Math.max(...t.actions.map(a => a.events), 1);
+            const bars = document.createElement('div');
+            bars.className = 'flex flex-col gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant';
+            t.actions.forEach((a, i) => {
+                const pct = Math.max(4, Math.round((a.events / maxEvents) * 100));
+                const color = TOOL_COLORS[i % TOOL_COLORS.length];
+                const label = ACTION_LABELS[a.unit_label] || a.unit_label || 'Other';
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-gutter-sm font-body text-label-sm';
+                row.innerHTML = `
+                    <span class="w-48 shrink-0 text-light-on-surface truncate" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+                    <span class="flex-1 bg-light-surface-container rounded-full h-2.5 overflow-hidden"><span class="block h-full rounded-full" style="width:${pct}%; background:${color}"></span></span>
+                    <span class="w-28 text-right text-light-on-surface-variant shrink-0">${formatNumber(a.events)} &middot; ${formatNumber(a.unique_users)} people</span>
+                `;
+                bars.appendChild(row);
+            });
+            card.appendChild(bars);
+        }
+        const errorLink = card.querySelector('.tool-error-link');
+        if (errorLink) errorLink.addEventListener('click', () => jumpToToolHealth(t.tool));
         container.appendChild(card);
     }
     </script>

@@ -616,36 +616,30 @@ TOOL_DISPLAY_NAMES = {
 
 @app.get("/api/admin/usage-summary")
 async def admin_usage_summary(x_admin_token: Optional[str] = Header(default=None)):
+    """Per-tool usage totals for the Usage Stats panel. Every tool gets the
+    same shape: its overall totals, its open-error count, and (only when it
+    actually logs more than one kind of action - e.g. Abjad's saves, copies,
+    share cards, arabic checks, number conversions) a per-action breakdown,
+    so no single tool needs its own bespoke admin panel for this."""
     require_admin(x_admin_token)
-    rows = db.get_usage_summary()
-    sessions = db.get_usage_sessions()
+    # Four independent DB round-trips (was two, before the action breakdown
+    # and open-errors count were added here) - run them concurrently via
+    # threads rather than back to back, so adding more detail to this panel
+    # doesn't keep adding to how long it takes to load.
+    rows, sessions, actions_by_tool, error_counts = await asyncio.gather(
+        asyncio.to_thread(db.get_usage_summary),
+        asyncio.to_thread(db.get_usage_sessions),
+        asyncio.to_thread(db.get_action_breakdown_all_tools),
+        asyncio.to_thread(db.get_error_counts, unresolved_only=True),
+    )
     for row in rows:
-        row["display_name"] = TOOL_DISPLAY_NAMES.get(row["tool"], row["tool"])
-        row["sessions"] = sessions.get(row["tool"], 0)
+        tool = row["tool"]
+        row["display_name"] = TOOL_DISPLAY_NAMES.get(tool, tool)
+        row["sessions"] = sessions.get(tool, 0)
+        row["open_errors"] = error_counts.get(tool, 0)
+        actions = actions_by_tool.get(tool, [])
+        row["actions"] = actions if len(actions) > 1 else []
     return JSONResponse(content={"success": True, "tools": rows})
-
-
-@app.get("/api/admin/abjad-stats")
-async def admin_abjad_stats(x_admin_token: Optional[str] = Header(default=None)):
-    """Dedicated Abjad panel: the generic usage-summary row for the tool
-    (total uses, distinct people, sessions) plus the per-action breakdown
-    (saves, copies, share cards, arabic checks, number conversions) that
-    usage-summary collapses away, and its open-error count."""
-    require_admin(x_admin_token)
-    summary_rows = db.get_usage_summary()
-    sessions = db.get_usage_sessions()
-    overall = next((r for r in summary_rows if r["tool"] == "abjad"), None)
-    if overall:
-        overall["sessions"] = sessions.get("abjad", 0)
-    actions = db.get_abjad_action_breakdown()
-    error_counts = db.get_error_counts(unresolved_only=True)
-    open_errors = error_counts.get("abjad", 0)
-    return JSONResponse(content={
-        "success": True,
-        "overall": overall,
-        "actions": actions,
-        "open_errors": open_errors,
-    })
 
 
 @app.get("/api/admin/blob-health")
