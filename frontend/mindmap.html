@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mind Map — Lisan al-Dawat Tools</title>
+<meta name="description" content="Make mind maps in Arabic, Lisan al-Dawat, Urdu or English. Insert exact ayat, note your sources, save as you work and share with a link. Free, no login.">
+<meta name="referrer" content="same-origin">
+<meta property="og:title" content="Mind Map — Lisan al-Dawat Tools">
+<meta property="og:description" content="Open this mind map, or make your own in Arabic, Lisan al-Dawat, Urdu or English.">
+<meta property="og:image" content="https://tools.iqrapedia.in/static/img/logo.png">
+<meta name="theme-color" content="#1D4D90">
+<link rel="icon" type="image/png" href="/static/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@600;700&family=PT+Sans:wght@400;700&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&display=block" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/mindmap.css">
+</head>
+<body>
+<header id="bar">
+  <a href="/" id="home" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a>
+  <button id="b-maps" title="My maps" aria-label="My maps"><i class="ms">folder_open</i><span>My maps</span></button>
+  <input id="title" aria-label="Map title" dir="auto" maxlength="120">
+  <span id="state" role="status"></span>
+  <button id="b-undo" title="Undo" aria-label="Undo"><i class="ms">undo</i></button>
+  <button id="b-redo" title="Redo" aria-label="Redo"><i class="ms">redo</i></button>
+  <button id="b-find" title="Find in map" aria-label="Find in map"><i class="ms">search</i></button>
+  <button id="b-share" class="gold" title="Share"><i class="ms">share</i><span>Share</span></button>
+  <button id="b-menu" title="Menu" aria-label="Menu"><i class="ms">menu</i></button>
+</header>
+<main id="view" tabindex="0" aria-label="Mind map">
+  <div id="world"><svg id="links"></svg></div>
+  <button id="need" class="chip" hidden></button>
+  <div id="banner" class="chip" hidden></div>
+  <div id="zoom">
+    <button id="z-in" aria-label="Zoom in" title="Zoom in"><i class="ms">add</i></button>
+    <button id="z-out" aria-label="Zoom out" title="Zoom out"><i class="ms">remove</i></button>
+    <button id="z-fit" aria-label="Fit whole map" title="Fit whole map"><i class="ms">fit_screen</i></button>
+  </div>
+</main>
+<nav id="dock" aria-label="Edit the selected branch"></nav>
+<footer id="viewbar" hidden><span>Made with Mind Map, Lisan al-Dawat Tools</span><button id="b-copy">Make my own copy</button></footer>
+<section id="show" hidden aria-label="Presentation"></section>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" hidden accept=".json,.mm,.opml,.xml,.wxml,.txt,.md,.xmind">
+<input type="file" id="pic" hidden accept="image/*">
+<script src="/static/js/anon-id.js"></script>
+<script src="/static/js/mindmap-data.js"></script>
+<script src="/static/js/mindmap-store.js"></script>
+<script src="/static/js/mindmap-files.js"></script>
+<script src="/static/js/mindmap.js"></script>
+</body>
+</html>

@@ -35,12 +35,15 @@ from backend import db
 from backend import geoip
 from backend import phonetic_engine
 from backend import lisanly_db
+from backend import mindmap
 
 app = FastAPI(
     title="Lisan al Dawat Alkanz Unicode Document Converter",
     description="Non-AI Deterministic Converter for Alkanz, Kanzmarjan, and Unicode Lisan al Dawat documents.",
     version="2.0.0"
 )
+
+app.include_router(mindmap.router)
 
 ADMIN_EMAIL = os.environ.get("LSD_ADMIN_EMAIL", "").strip().lower()
 ADMIN_PASSWORD_HASH = os.environ.get("LSD_ADMIN_PASSWORD_HASH", "")
@@ -119,6 +122,7 @@ _ERROR_TOOL_PATH_PREFIXES = [
     ("/api/add-page-numbers", "pagination"),
     ("/api/phonetic", "phonetic"),
     ("/api/lisanly", "lisanly"),
+    ("/api/mindmap", "mindmap"),
     ("/api/suggestions", "converter"),
     ("/api/rules/community", "converter"),
     ("/api/handwriting-samples", "converter"),
@@ -315,6 +319,16 @@ class ExportDocxLayoutRequest(BaseModel):
     font_size: int = 14
 
 
+def _describe_mindmap_caller(request: Request) -> Tuple[str, Dict[str, Any]]:
+    network = hmac.new(USAGE_SALT.encode("utf-8"), f"map:{_client_ip(request)}".encode("utf-8"), hashlib.sha256)
+    return network.hexdigest()[:16], {
+        "user_hash": _user_hash(request), "is_admin": _is_admin_device(request), **_geo_kwargs(request),
+    }
+
+
+mindmap.describe_caller = _describe_mindmap_caller
+
+
 @app.get("/api/presets")
 async def get_presets():
     """Returns available keyboard conversion presets and default mapping rules."""
@@ -433,6 +447,7 @@ FEEDBACK_TOOL_LABELS = {
     "phonetic": "Phonetic Typing",
     "lisanly": "Lisanly (external tool)",
     "abjad": "Abjad Calculator",
+    "mindmap": "Mind Map",
     "general": "General feedback / whole website",
     "new_idea": "A new tool idea",
 }
@@ -595,6 +610,7 @@ TOOL_DISPLAY_NAMES = {
     "lisanly_extension": "Lisanly Browser Extension (downloads)",
     "lisanly_keyboard": "Lisanly Android Keyboard (downloads)",
     "abjad": "Abjad Calculator",
+    "mindmap": "Mind Map",
 }
 
 
@@ -2161,6 +2177,14 @@ async def read_abjad():
     if os.path.exists(abjad_file):
         return FileResponse(abjad_file)
     return {"message": "Abjad calculator page not found."}
+
+
+@app.get("/mindmap")
+async def read_mindmap():
+    mindmap_file = os.path.join(frontend_dir, "mindmap.html")
+    if os.path.exists(mindmap_file):
+        return FileResponse(mindmap_file)
+    return {"message": "Mind map page not found."}
 
 
 @app.post("/api/lisanly/check")
