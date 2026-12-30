@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mind Map — Lisan al-Dawat Tools</title>
-<meta name="description" content="Make mind maps in Arabic, Lisan al-Dawat, Urdu or English. Insert exact ayat, note your sources, save as you work and share with a link. Free, no login.">
+<title>Mind Maps and Workflows — Lisan al-Dawat Tools</title>
+<meta name="description" content="Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link. Free, no login.">
 <meta name="referrer" content="same-origin">
 <meta property="og:title" content="Mind Map — Lisan al-Dawat Tools">
-<meta property="og:description" content="Open this mind map, or make your own in Arabic, Lisan al-Dawat, Urdu or English.">
+<meta property="og:description" content="Open this map, or make your own mind maps, workflows and quizzes.">
 <meta property="og:image" content="https://tools.iqrapedia.in/static/img/logo.png">
 <meta name="theme-color" content="#1D4D90">
 <link rel="icon" type="image/png" href="/static/img/logo.png">
@@ -42,6 +42,7 @@
 <nav id="dock" aria-label="Edit the selected branch"></nav>
 <footer id="viewbar" hidden><span>Made with Mind Map, Lisan al-Dawat Tools</span><button id="b-copy">Make my own copy</button></footer>
 <section id="show" hidden aria-label="Presentation"></section>
+<div id="play" role="toolbar" aria-label="Display controls" hidden></div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="file" hidden accept=".json,.mm,.opml,.xml,.wxml,.txt,.md,.xmind">
@@ -50,6 +51,8 @@
 <script src="/static/js/mindmap-data.js"></script>
 <script src="/static/js/mindmap-store.js"></script>
 <script src="/static/js/mindmap-files.js"></script>
+<script src="/static/js/mindmap-flow.js"></script>
+<script src="/static/js/mindmap-learn.js"></script>
 <script src="/static/js/mindmap.js"></script>
 </body>
 </html>

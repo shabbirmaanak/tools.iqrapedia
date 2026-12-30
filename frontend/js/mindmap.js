@@ -1,62 +1,88 @@
-/* Mind Map tool: drawing, editing, dialogs. Lists are in mindmap-data.js,
-   saving in mindmap-store.js, file formats in mindmap-files.js. */
+/* Mind Map tool: drawing, editing, dialogs. Lists are in mindmap-data.js, saving in
+   mindmap-store.js, file formats in mindmap-files.js, workflow geometry in
+   mindmap-flow.js, flashcards and quiz in mindmap-learn.js. */
 (() => {
 const view = $('view'), world = $('world'), dlg = $('dlg');
 const touch = matchMedia('(pointer: coarse)').matches;
 let map, id = null, role = 'owner', sel;            // open map, its saved id, what this person may do, selected node id
 let vx = 0, vy = 0, vz = 1;                         // camera
 let undo = [], redo = [], editing = null, joining = null;
+let mode = '', shown = null, covered = null, latest = '';   // '' | 'play' | 'recall', and what those have on screen
 const els = new Map(); let pos = new Map();
 const pref = Store.read('mm:pref', {}), savePref = () => Store.write('mm:pref', pref);
-const canEdit = () => role !== 'viewer';
+const canEdit = () => role !== 'viewer' && !mode;
+const isFlow = () => map.type === 'flow';
+const closed = n => n.c && !shown;                  // a display opens every branch
 const icon = name => `<i class="ms" aria-hidden="true">${name}</i>`;
 // A reference such as 1:1-2 after an Arabic name would otherwise show its numbers backwards.
 const srcShow = s => String(s || '').replace(/\d[\d:–-]*\d/g, '\u2066$&\u2069');
 const say = m => { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('toast').hidden = true, 3800); };
 const find = i => { let r = null; walk(map.root, (n, p, d) => { if (n.id === i) r = { n, p, d }; }); return r; };
-const cur = () => find(sel) || (sel = map.root.id, find(sel));
+const cur = () => find(sel) || (sel = isFlow() && map.root.ch.length ? map.root.ch[0].id : map.root.id, find(sel));
 const freshIds = n => ({ ...JSON.parse(JSON.stringify(n)), id: uid(), ch: n.ch.map(freshIds) });
 
 /* ---------- opening and changing ---------- */
 function use(data, mapId, mapRole) {
-  stop(); map = cleanMap(data); id = mapId; role = mapRole || 'owner'; undo = []; redo = []; sel = map.root.id;
+  stop(); if (mode) leave(); map = cleanMap(data); id = mapId; role = mapRole || 'owner'; undo = []; redo = []; sel = ''; cur();
   joinEnd(); els.forEach(e => e.remove()); els.clear();
   if (id) Store.write('mm:last', id);
-  address(); show(); fit();
+  address(); show();
+  if (isFlow() && map.root.ch.some(n => n.x === undefined)) { tidy(); layout(); }
+  fit();
 }
 const address = () => history.replaceState(null, '', location.pathname + (id && !Store.isLocal(id) ? '?m=' + id + (embed ? '&embed=1' : '') : ''));
-const save = () => { if (canEdit()) { id = Store.save(id, map); Store.write('mm:last', id); } };
+const save = () => { if (canEdit()) { id = Store.save(id, map); Store.write('mm:last', id); state(); } };
 function change(f) {
+  if (mode) return;
   if (!canEdit()) return say('You are viewing this map. Make your own copy to change it.');
   undo.push(JSON.stringify(map)); if (undo.length > 100) undo.shift(); redo = [];
   f(); prune(); show(); save();
 }
 const prune = () => { const ids = new Set(); walk(map.root, n => ids.add(n.id)); map.rel = map.rel.filter(r => ids.has(r.a) && ids.has(r.b)); };
-function step(from, to) { stop(); if (!from.length || !canEdit()) return; to.push(JSON.stringify(map)); map = JSON.parse(from.pop()); cur(); show(); save(); }
+function rewind(from, to) { stop(); if (!from.length || !canEdit()) return; to.push(JSON.stringify(map)); map = JSON.parse(from.pop()); cur(); show(); save(); }
 async function openMap(mapId, edit) {
   try { const got = await Store.open(mapId, edit); use(got.data, mapId, got.role); if (got.offline) say('No internet. This is the copy kept in this browser.'); return true; }
   catch (e) { say(e.message); return false; }
 }
 function begin(m) { use(m, null, 'owner'); save(); address(); }
 
+const boxSize = i => { const e = els.get(i); return e ? [e.offsetWidth, e.offsetHeight] : [140, 44]; };
+/* Areas are backgrounds: the boxes are arranged, then each area is drawn again around the boxes it held. */
+function tidy() {
+  const boxes = map.root.ch.filter(n => n.sh !== 'zone'), held = map.root.ch.filter(n => n.sh === 'zone').map(z => [z, boxes.filter(n => n.x !== undefined && Math.abs(n.x - z.x) < z.w / 2 && Math.abs(n.y - z.y) < z.h / 2)]);
+  Flow.tidy({ ...map, root: { ...map.root, ch: boxes } }, boxSize);
+  const edge = (list, k, side, s) => Math[s > 0 ? 'max' : 'min'](...list.map(n => n[k] + s * boxSize(n.id)[side] / 2)); let foot = boxes.length ? edge(boxes, 'y', 1, 1) + 40 : 0;
+  for (const [z, inside] of held) {
+    if (inside.length) { const l = edge(inside, 'x', 0, -1) - 30, r = edge(inside, 'x', 0, 1) + 30, t = edge(inside, 'y', 1, -1) - 56, b = edge(inside, 'y', 1, 1) + 30; Object.assign(z, { w: r - l, h: b - t, x: (l + r) / 2, y: (t + b) / 2 }); }
+    else { z.x = 0; z.y = foot + z.h / 2; foot += z.h + 30; }
+  }
+}
+
 /* ---------- drawing ---------- */
 const sideOf = c => map.dir === 'right' ? 1 : map.dir === 'left' ? -1 : c.side || 1;
 function show() {
-  view.className = `${map.theme}${joining ? ' join' : ''}`;
+  view.className = `${map.theme}${joining ? ' join' : ''}${isFlow() ? ' flow' : ''}`; document.body.dataset.mode = mode;
   view.style.setProperty('--ar', MM.fonts[map.font][1]);
   let missing = 0; const live = new Set();
   walk(map.root, n => { if (MM.needSource.includes(n.k) && !n.src) missing++; });
-  (function draw(n, d) {
+  tints.clear();
+  (function draw(n, d, tint = '') {
+    if (isFlow() && !d) return n.ch.forEach(x => draw(x, 2));
+    if (map.theme === 'colorful' && d === 1) tint = TINTS[map.root.ch.indexOf(n) % TINTS.length];
+    if (tint) tints.set(n.id, tint);
     live.add(n.id);
     let e = els.get(n.id);
     if (!e) {
       e = document.createElement('div'); e.dataset.id = n.id;
-      e.innerHTML = '<div class="m"></div><img class="p" alt="" draggable="false" hidden><div class="t" dir="auto"></div><span class="s"></span>';
+      e.innerHTML = '<div class="m"></div><img class="p" alt="" draggable="false" hidden><div class="t" dir="auto"></div><span class="s"></span><svg class="sv" preserveAspectRatio="none" viewBox="0 0 100 100"><path/></svg><i class="rz" title="Change size"></i>';
       world.append(e); els.set(n.id, e);
     }
-    const [marks, pic, text, under] = e.children, right = isRtl(n.t), need = MM.needSource.includes(n.k) && !n.src;
-    e.className = ['n', n.k, 'd' + Math.min(d, 2), n.sz && 'sz-' + n.sz, n.sh && 'sh-' + n.sh, n.id === sel && 'sel', n.done && 'done'].filter(Boolean).join(' ');
+    const [marks, pic, text, under, svg] = e.children, right = isRtl(n.t), need = MM.needSource.includes(n.k) && !n.src;
+    e.className = ['n', n.k, 'd' + Math.min(d, 2), n.sz && 'sz-' + n.sz, n.sh && 'sh-' + n.sh, n.id === sel && !mode && 'sel', n.done && 'done', shown && !shown.has(n.id) && 'hid', covered?.has(n.id) && 'cover'].filter(Boolean).join(' ');
     const c = MM.colors[n.col] || ['', '', '']; e.style.background = c[0]; e.style.borderColor = c[1]; e.style.color = c[2];
+    for (const [k, v] of [['--main', tint], ['--deep', tint], ['--fill', c[0]], ['--rim', c[1]]]) v ? e.style.setProperty(k, v) : e.style.removeProperty(k);
+    if (SHAPES[n.sh] && svg.firstChild.getAttribute('d') !== SHAPES[n.sh]) svg.firstChild.setAttribute('d', SHAPES[n.sh]);
+    e.style.width = n.sh === 'zone' ? n.w + 'px' : ''; e.style.height = n.sh === 'zone' ? n.h + 'px' : '';
     if (editing !== n.id && text.textContent !== n.t) text.textContent = n.t;
     e.dir = right ? 'rtl' : 'ltr'; text.lang = right ? 'ar' : 'en';
     const key = (n.ic || []).join() + '|' + (n.url || '');
@@ -66,16 +92,16 @@ function show() {
     }
     if (n.img) { if (pic.src !== n.img) { pic.onload = layout; pic.src = n.img; } } pic.hidden = !n.img;
     under.className = 's' + (need ? ' need' : '');
-    under.textContent = need ? `${MM.kinds[n.k][0]}, source needed` : [['topic', 'amal'].includes(n.k) ? '' : MM.kinds[n.k][0], srcShow(n.src), n.ok && 'checked', n.note && 'has a note'].filter(Boolean).join(' · ');
+    under.textContent = need ? `${MM.kinds[n.k][0]}, source needed` : [['topic', 'amal'].includes(n.k) ? '' : MM.kinds[n.k][0], srcShow(n.src), n.right && canEdit() && 'right answer', n.ok && 'checked', n.note && 'has a note'].filter(Boolean).join(' · ');
     under.hidden = !under.textContent;
-    if (!n.c) n.ch.forEach(x => draw(x, d + 1));
+    if (!closed(n)) n.ch.forEach(x => draw(x, d + 1, tint));
   })(map.root, 0);
   for (const [i, e] of els) if (!live.has(i)) { e.remove(); els.delete(i); }
   layout();
   if (document.activeElement !== $('title')) $('title').value = map.title;
   $('title').readOnly = !canEdit();
   $('need').hidden = !missing || !canEdit(); $('need').textContent = missing === 1 ? '1 source missing' : `${missing} sources missing`;
-  $('dock').hidden = !canEdit(); $('viewbar').hidden = canEdit();
+  $('dock').hidden = !canEdit(); $('viewbar').hidden = role !== 'viewer' || !!mode;
   dock(); state();
 }
 function state() {
@@ -84,13 +110,46 @@ function state() {
   $('state').textContent = role === 'viewer' ? 'View only' : s === 'none' ? 'Sample, saved once you change it' : s === 'saved' ? 'Saved' : navigator.onLine ? 'Saving' : 'Kept in this browser until you are online';
 }
 
+const tints = new Map(), TINTS = ['#b03a2e', '#c2650c', '#94700a', '#2e7d46', '#13766e', '#1d4d90', '#6b46a8', '#ad3570'];
+// Outlines in a 100 by 100 box, stretched to fit the words.
+const SHAPES = { diamond: 'M50 1L99 50L50 99L1 50Z', slant: 'M13 1H99L87 99H1Z', round: 'M50 1A49 49 0 1 1 49.9 1Z', page: 'M1 1H99V86Q75 74 50 87T1 90Z', store: 'M1 12Q50 -9 99 12V88Q50 109 1 88ZM1 12Q50 33 99 12' };
+function flowLayout() {
+  let paths = '';
+  for (const n of map.root.ch) { const [w, h] = boxSize(n.id), x = (n.x ?? 0) - w / 2, y = (n.y ?? 0) - h / 2; pos.set(n.id, { x, y, w, h, s: 0 }); els.get(n.id).style.transform = `translate(${x}px, ${y}px)`; }
+  arrows = []; const all = map.root.ch.filter(n => n.sh !== 'zone').map(n => pos.get(n.id));
+  map.rel.forEach((r, i) => {
+    const a = pos.get(r.a), b = pos.get(r.b); if (!a || !b || shown && !(shown.has(r.a) && shown.has(r.b))) return;
+    const g = Flow.route(a, b, { dir: map.dir, line: map.line, decision: find(r.a).n.sh === 'diamond', all }), tip = s => `${g.end[0] - 12 * Math.cos(g.angle + s)} ${g.end[1] - 12 * Math.sin(g.angle + s)}`, fresh = latest && (r.a === latest || r.b === latest) ? ' new' : '';
+    arrows.push(...g.points); paths += `<path class="rel fl${fresh}" d="${g.d}"/><path class="tip fl${fresh}" d="M${g.end} L${tip(.42)} L${tip(-.42)}Z"/>`;
+    if (r.t || canEdit() && [r.a, r.b].includes(sel)) arrowLabel(r, i, g.mid);
+  });
+  $('links').innerHTML = paths + guide;
+}
+let arrows = [], guide = '';
+function arrowLabel(r, i, at) {
+  const l = document.createElement('button'); l.className = 'rl' + (r.t ? '' : ' dot'); l.dir = 'auto'; l.textContent = r.t || '…'; l.setAttribute('aria-label', 'Connection: ' + (r.t || 'no label'));
+  l.style.left = at[0] + 'px'; l.style.top = at[1] + 'px'; l.onclick = () => canEdit() && relation(i); world.append(l);
+}
+/* First branches along a line, each with its own branches hanging below it. */
+function timeline() {
+  const back = isRtl(map.root.t) ? -1 : 1, put = (n, x, y, w, h) => pos.set(n.id, { x: back > 0 ? x : -x - w, y, w, h, s: 0, tl: 1 }), [rw, rh] = boxSize(map.root.id); let x = rw / 2 + 56; put(map.root, -rw / 2, -rh / 2, rw, rh);
+  for (const c of map.root.ch) {
+    const [w, h] = boxSize(c.id); let wide = w, y = h / 2 + 34; put(c, x, -h / 2, w, h);
+    const hang = (n, inset) => { if (!closed(n)) for (const k of n.ch) { const [kw, kh] = boxSize(k.id); put(k, x + inset, y, kw, kh); wide = Math.max(wide, inset + kw); y += kh + (k.ch.length ? 34 : 12); hang(k, inset + 34); } }; hang(c, 34);
+    x += wide + 46;
+  }
+}
+
 function layout() {
   pos = new Map();
-  const size = n => { const e = els.get(n.id); return [e.offsetWidth, e.offsetHeight]; }, kids = n => n.c ? [] : n.ch, spread = new Map();
+  world.querySelectorAll('.f, .rl').forEach(e => e.remove());
+  if (isFlow()) return flowLayout();
+  const size = n => { const e = els.get(n.id); return [e.offsetWidth, e.offsetHeight]; }, kids = n => closed(n) ? [] : n.ch, spread = new Map();
   const [rw, rh] = size(map.root), down = map.dir === 'down', gap = down ? 20 : 14, sum = list => list.reduce((s, c) => s + spread.get(c), 0) + Math.max(0, list.length - 1) * gap;
   const measure = n => { kids(n).forEach(measure); spread.set(n, Math.max(size(n)[down ? 0 : 1], sum(kids(n)))); };
   measure(map.root);
-  if (down) {
+  if (map.dir === 'timeline') timeline();
+  else if (down) {
     const place = (n, cx, y) => {
       const [w, h] = size(n), list = kids(n); pos.set(n.id, { x: cx - w / 2, y, w, h, s: 0 });
       let x = cx - sum(list) / 2; if (document.dir !== 'rtl' && isRtl(map.root.t)) { x = cx + sum(list) / 2; for (const c of list) { place(c, x - spread.get(c) / 2, y + h + 56); x -= spread.get(c) + gap; } } else for (const c of list) { place(c, x + spread.get(c) / 2, y + h + 56); x += spread.get(c) + gap; }
@@ -103,26 +162,29 @@ function layout() {
     for (const s of [1, -1]) stack(kids(map.root).filter(c => sideOf(c) === s), s * (rw / 2 + 64), 0, s);
   }
   let paths = '';
-  world.querySelectorAll('.f, .rl').forEach(e => e.remove());
   walk(map.root, n => {
     const a = pos.get(n.id); if (!a) return;
     els.get(n.id).style.transform = `translate(${a.x}px, ${a.y}px)`;
-    if (!n.c) n.ch.forEach(c => paths += `<path d="${branch(a, pos.get(c.id), n === map.root)}"/>`);
-    if (n === map.root || !n.ch.length) return;
+    if (!closed(n)) n.ch.forEach((c, i) => { if (!shown || shown.has(c.id)) paths += `<path${c.id === latest ? ' class="new"' : ''}${tints.has(c.id) ? ` style="stroke:${tints.get(c.id)}"` : ''} d="${a.tl ? hanging(a, pos.get(c.id), n === map.root && (i ? pos.get(n.ch[i - 1].id) : a)) : branch(a, pos.get(c.id), n === map.root)}"/>`; });
+    if (n === map.root || !n.ch.length || mode) return;
     const b = document.createElement('button'); let inside = -1; if (n.c) walk(n, () => inside++);
     b.className = 'f'; b.textContent = n.c ? inside : '–'; b.setAttribute('aria-label', n.c ? 'Open branch' : 'Close branch');
     b.style.left = (a.s ? (a.s > 0 ? a.x + a.w + 3 : a.x - 29) : a.x + a.w / 2 - 13) + 'px'; b.style.top = (a.s ? a.y + a.h / 2 - 13 : a.y + a.h + 3) + 'px';
     b.onclick = () => fold(n); world.append(b);
   });
   map.rel.forEach((r, i) => {
-    const a = pos.get(r.a), b = pos.get(r.b); if (!a || !b) return;
+    const a = pos.get(r.a), b = pos.get(r.b); if (!a || !b || shown && !(shown.has(r.a) && shown.has(r.b))) return;
     const [p, q, c] = joinLine(a, b), angle = Math.atan2(q[1] - c[1], q[0] - c[0]), tip = s => `${q[0] - 12 * Math.cos(angle + s)} ${q[1] - 12 * Math.sin(angle + s)}`;
     paths += `<path class="rel" d="M${p} Q${c} ${q}"/><path class="tip" d="M${q} L${tip(.45)} L${tip(-.45)}Z"/>`;
-    if (!r.t && !canEdit()) return;
-    const l = document.createElement('button'); l.className = 'rl'; l.dir = 'auto'; l.textContent = r.t || '…'; l.setAttribute('aria-label', 'Connection: ' + (r.t || 'no label'));
-    l.style.left = (p[0] + 2 * c[0] + q[0]) / 4 + 'px'; l.style.top = (p[1] + 2 * c[1] + q[1]) / 4 + 'px'; l.onclick = () => canEdit() && relation(i); world.append(l);
+    if (!r.t && !(canEdit() && [r.a, r.b].includes(sel))) return;
+    arrowLabel(r, i, [(p[0] + 2 * c[0] + q[0]) / 4, (p[1] + 2 * c[1] + q[1]) / 4]);
   });
   $('links').innerHTML = paths;
+}
+function hanging(a, b, before) {
+  const back = b.x + b.w / 2 < 0 ? -1 : 1;
+  if (before) return back > 0 ? `M${before.x + before.w} 0H${b.x}` : `M${before.x} 0H${b.x + b.w}`;
+  const x = back > 0 ? a.x + 16 : a.x + a.w - 16; return `M${x} ${a.y + a.h}V${b.y + b.h / 2}H${back > 0 ? b.x : b.x + b.w}`;
 }
 function branch(a, b, root) {
   let x1, y1, x2, y2;
@@ -143,7 +205,9 @@ function joinLine(a, b) {
 const bounds = () => {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const add = (x, y) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); };
   for (const p of pos.values()) { add(p.x, p.y); add(p.x + p.w, p.y + p.h); }
-  for (const r of map.rel) { const x = pos.get(r.a), y = pos.get(r.b); if (x && y) { const [p, q, m] = joinLine(x, y); add((p[0] + 2 * m[0] + q[0]) / 4, (p[1] + 2 * m[1] + q[1]) / 4); } }
+  if (!pos.size) return [-100, -60, 100, 60];
+  if (isFlow()) arrows.forEach(p => add(...p));
+  else for (const r of map.rel) { const x = pos.get(r.a), y = pos.get(r.b); if (x && y) { const [p, q, m] = joinLine(x, y); add((p[0] + 2 * m[0] + q[0]) / 4, (p[1] + 2 * m[1] + q[1]) / 4); } }
   return [a, b, c, d];
 };
 const camera = () => world.style.transform = `translate(${vx}px, ${vy}px) scale(${vz})`;
@@ -165,11 +229,11 @@ function reveal(i, top) {
 function pick(i) {
   if (joining && i !== joining) { const a = joining; joinEnd(); if (map.rel.some(r => r.a === a && r.b === i)) return say('These two are already connected.'); change(() => map.rel.push({ a, b: i, t: '' })); return relation(map.rel.length - 1); }
   if (editing && editing !== i) stop();
-  sel = i; els.forEach((e, k) => e.classList.toggle('sel', k === i)); dock();
+  sel = i; els.forEach((e, k) => e.classList.toggle('sel', k === i)); if (map.rel.length) layout(); dock();
 }
 function edit(i, fresh) {
   if (!canEdit()) return;
-  const { n } = find(i);
+  const { n, p } = find(i); if (isFlow() && !p) return;
   if (n.lock) return say('Ayah text stays exactly as inserted. Delete it or insert another.');
   if (editing) stop(); pick(i); editing = i;
   const t = els.get(i).querySelector('.t'); t.contentEditable = 'true';
@@ -187,19 +251,43 @@ function stop() {
   show(); save();
 }
 const lighter = () => { let r = 0, l = 0; map.root.ch.forEach(c => (c.side || 1) > 0 ? r++ : l++); return r <= l ? 1 : -1; };
-function add(nodes) { change(() => { const { n, d } = cur(); delete n.c; nodes.forEach(x => { if (d) delete x.side; else x.side = lighter(); n.ch.push(x); }); sel = nodes[0].id; }); reveal(sel); }
+/* In a workflow, new boxes are joined to the chosen one unless `loose`. */
+function addBoxes(nodes, loose, label) {
+  change(() => {
+    const from = cur().p ? sel : null, put = (n, after) => {
+      delete n.side; delete n.c; const kids = n.ch; n.ch = []; const size = n.sh === 'zone' ? [n.w, n.h] : [150, n.sh === 'diamond' ? 90 : 46];
+      Object.assign(n, Flow.place(pos.get(after || from), loose ? (map.dir === 'down' ? 'right' : 'down') : map.dir, ...size, [...pos.values()]));
+      pos.set(n.id, { x: n.x - size[0] / 2, y: n.y - size[1] / 2, w: size[0], h: size[1] }); map.root.ch.push(n);
+      if (after) map.rel.push({ a: after, b: n.id, t: after === from && label || '' }); kids.forEach(k => put(k, n.id));
+    };
+    nodes.forEach(n => put(n, loose ? null : from)); sel = nodes[0].id;
+  });
+  reveal(sel);
+}
+function step(kind, loose) {
+  stop(); const { n } = cur(), used = map.rel.filter(r => r.a === n.id).length;
+  addBoxes([node('', 'topic', [], { ...MM.steps[kind] })], loose, n.sh === 'diamond' ? ['Yes', 'No'][used] : ''); edit(sel, 1);
+}
+/* A new area goes behind the chosen box, ready to be stretched over its neighbours. */
+const area = () => {
+  stop(); const p = cur().p && pos.get(sel), z = node('', 'topic', [], { sh: 'zone', w: Math.max(300, (p?.w || 0) + 120), h: Math.max(200, (p?.h || 0) + 130) });
+  z.x = p ? p.x + p.w / 2 : 0; z.y = p ? p.y + p.h / 2 : 0; change(() => { map.root.ch.push(z); sel = z.id; }); edit(sel, 1);
+};
+function add(nodes) { if (isFlow()) return addBoxes(nodes); change(() => { const { n, d } = cur(); delete n.c; nodes.forEach(x => { if (d) delete x.side; else x.side = lighter(); n.ch.push(x); }); sel = nodes[0].id; }); reveal(sel); }
 const guard = f => () => canEdit() ? f() : say('You are viewing this map. Make your own copy to change it.');
-const child = guard(() => { stop(); add([node('')]); edit(sel, 1); });
-const beside = guard(() => { stop(); const { n, p } = cur(); if (!p) return child(); change(() => { const x = node('', n.k === 'amal' ? 'amal' : 'topic', [], n.side ? { side: n.side } : {}); p.ch.splice(p.ch.indexOf(n) + 1, 0, x); sel = x.id; }); edit(sel, 1); });
-const remove = guard(() => { stop(); const { n, p } = cur(); if (!p) return say('The main topic stays. Use My maps to delete the whole map.'); change(() => { const i = p.ch.indexOf(n); p.ch.splice(i, 1); sel = (p.ch[i] || p.ch[i - 1] || p).id; }); say('Deleted. Undo brings it back.'); });
-function move(by) { stop(); const { n, p } = cur(); if (!p) return; const a = p.ch, i = a.indexOf(n); let j = i + by; if (p === map.root && map.dir === 'both') while (a[j] && sideOf(a[j]) !== sideOf(n)) j += by; if (a[j]) change(() => { [a[i], a[j]] = [a[j], a[i]]; }); }
+const child = guard(() => { if (isFlow()) return step('step'); stop(); add([node('')]); edit(sel, 1); });
+const beside = guard(() => { if (isFlow()) return step('step', true); stop(); const { n, p } = cur(); if (!p) return child(); change(() => { const x = node('', n.k === 'amal' ? 'amal' : 'topic', [], n.side ? { side: n.side } : {}); p.ch.splice(p.ch.indexOf(n) + 1, 0, x); sel = x.id; }); edit(sel, 1); });
+const remove = guard(() => { stop(); const { n, p } = cur(); if (!p) return say('The main topic stays. Use My maps to delete the whole map.'); change(() => { const i = p.ch.indexOf(n); p.ch.splice(i, 1);
+  // Taking out one step of a chain joins its neighbours, so the workflow stays whole.
+  if (isFlow()) { const into = map.rel.filter(r => r.b === n.id), out = map.rel.filter(r => r.a === n.id); if (into.length && out.length === 1 && n.sh !== 'diamond') into.forEach(r => { if (r.a !== out[0].b && !map.rel.some(x => x.a === r.a && x.b === out[0].b)) map.rel.push({ a: r.a, b: out[0].b, t: r.t }); }); } sel = (p.ch[i] || p.ch[i - 1] || p).id; }); say('Deleted. Undo brings it back.'); });
+function move(by) { if (isFlow()) return; stop(); const { n, p } = cur(); if (!p) return; const a = p.ch, i = a.indexOf(n); let j = i + by; if (p === map.root && map.dir === 'both') while (a[j] && sideOf(a[j]) !== sideOf(n)) j += by; if (a[j]) change(() => { [a[i], a[j]] = [a[j], a[i]]; }); }
 function fold(n) { const f = () => n.c ? delete n.c : n.c = 1; if (canEdit()) change(f); else { f(); show(); } }
 const foldAll = close => { const f = () => walk(map.root, (n, p, d) => { if (d && n.ch.length && close) n.c = 1; else delete n.c; }); canEdit() ? change(f) : (f(), show()); fit(); };
 const copy = () => { stop(); Store.write('mm:clip', cur().n); say('Copied. Paste it here or in another map.'); };
 const cut = () => { if (!cur().p) return say('The main topic cannot be cut.'); copy(); remove(); };
 const paste = () => { stop(); const c = Store.read('mm:clip', null); if (!c) return say('Copy a branch first.'); add([freshIds(cleanMap({ root: c }).root)]); };
-const duplicate = () => { stop(); const { n, p } = cur(); if (!p) return say('Use My maps to copy the whole map.'); change(() => { const x = freshIds(n); p.ch.splice(p.ch.indexOf(n) + 1, 0, x); sel = x.id; }); };
-const join = () => { stop(); joining = sel; view.classList.add('join'); $('banner').innerHTML = 'Tap the branch to connect to<button>Cancel</button>'; $('banner').hidden = false; $('banner').lastChild.onclick = joinEnd; };
+const duplicate = () => { stop(); const { n, p } = cur(); if (!p) return say('Use My maps to copy the whole map.'); change(() => { const x = freshIds(n); if (isFlow()) { x.x += 30; x.y += 30; } p.ch.splice(p.ch.indexOf(n) + 1, 0, x); sel = x.id; }); };
+const join = () => { stop(); joining = sel; view.classList.add('join'); $('banner').innerHTML = 'Tap the box to connect to<button>Cancel</button>'; $('banner').hidden = false; $('banner').lastChild.onclick = joinEnd; };
 function joinEnd() { joining = null; view.classList.remove('join'); $('banner').hidden = true; }
 
 const viewKey = () => MM.views[pref.view] ? pref.view : 'general', branches = () => pref.lenses?.[viewKey()] || MM.views[viewKey()].branches;
@@ -208,7 +296,8 @@ function askView(then) {
   open(`<h2>Whose perspective?</h2><p>This sets the branches and the kitab suggestions. You can change it later in the menu.</p><div class="list">${Object.entries(MM.views).map(([k, v]) => `<button data-v="${k}"><b>${v.name}</b><small>${v.about}</small></button>`).join('')}</div>${row('Cancel')}`);
   each('[data-v]', b => { pref.view = b.dataset.v; savePref(); dlg.close(); then(); });
 }
-const deeni = () => { stop(); askView(() => add(linesToNodes(branches()))); };
+const deeniBranches = () => { stop(); askView(() => add(linesToNodes(branches()))); };
+const deeni = () => { const [html, wire] = tiles([['auto_stories', 'Insert an ayah', ayah], ['mosque', 'Add deeni branches', deeniBranches], ['translate', 'Write in Lisan al-Dawat', toLisan], ['tune', 'Change perspective and branches', deeniSettings]]); open(`<h2>Deeni tools</h2><p>Use these in any map or workflow. Hadith, saying and dua boxes are under Details.</p>${html}${row()}`); wire(); };
 async function toLisan() {
   stop(); const { n } = cur();
   if (n.lock || !/[A-Za-z]/.test(n.t)) return say('Type the words in English letters first, then press this.');
@@ -221,20 +310,43 @@ async function toLisan() {
   } catch { say('Could not convert it. Check your connection and try again.'); }
 }
 
-const DOCK = [['child', 'subdirectory_arrow_right', 'Branch', child], ['beside', 'playlist_add', 'Beside', beside], ['edit', 'edit', 'Edit', () => edit(sel)], ['style', 'palette', 'Style', () => style()], ['info', 'description', 'Details', () => details()], ['ayah', 'auto_stories', 'Ayah', () => ayah()], ['deeni', 'mosque', 'Deeni view', deeni], ['join', 'conversion_path', 'Connect', join], ['del', 'delete', 'Delete', remove], ['more', 'more_horiz', 'More', () => more()]];
-$('dock').innerHTML = DOCK.map(d => `<button id="d-${d[0]}">${icon(d[1])}${d[2]}</button>`).join('');
-DOCK.forEach(d => { const b = $('d-' + d[0]); b.onpointerdown = e => { if (e.pointerType === 'mouse') e.preventDefault(); }; b.onclick = d[3]; });
-const dock = () => { const g = cur(); for (const i of ['beside', 'del']) $('d-' + i).disabled = !g.p; $('d-edit').disabled = !!g.n.lock; };
+const DOCKS = {
+  map: [['child', 'subdirectory_arrow_right', 'Branch', child], ['beside', 'playlist_add', 'Beside', beside]],
+  flow: [['next', 'arrow_downward', 'Next step', () => step('step')], ['decision', 'help_center', 'Decision', () => step('decision')], ['loose', 'add_box', 'Box', () => step('step', true)], ['area', 'select_all', 'Area', area]],
+  both: [['edit', 'edit', 'Edit', () => edit(sel)], ['style', 'palette', 'Style', () => style()], ['info', 'description', 'Details', () => details()], ['join', 'conversion_path', 'Connect', join], ['del', 'delete', 'Delete', remove], ['deeni', 'mosque', 'Deeni', deeni], ['more', 'more_horiz', 'More', () => more()]],
+};
+function dock() {
+  const g = cur(), type = isFlow() ? 'flow' : 'map', none = isFlow() && !g.p;
+  if ($('dock').dataset.type !== type) {
+    $('dock').dataset.type = type; const list = [...DOCKS[type], ...DOCKS.both];
+    $('dock').innerHTML = list.map(d => `<button id="d-${d[0]}">${icon(d[1])}${d[2]}</button>`).join('');
+    list.forEach(d => { const b = $('d-' + d[0]); b.onpointerdown = e => { if (e.pointerType === 'mouse') e.preventDefault(); }; b.onclick = d[3]; });
+  }
+  const off = (i, no) => { if ($('d-' + i)) $('d-' + i).disabled = no; };
+  off('beside', !g.p); off('del', !g.p); off('edit', !!g.n.lock || none); for (const i of ['style', 'info', 'join']) off(i, none);
+}
 
 /* ---------- pointer and keys ---------- */
+/* Moving a box: it settles in line with the others when it comes close. An area takes what is on it along. */
+function dragBox(m, dx, dy) {
+  if (!m.before) {
+    m.before = JSON.stringify(map); const n = find(m.id).n, z = pos.get(m.id); m.start = m.size ? [n.w, n.h, n.x, n.y] : [n.x, n.y];
+    m.with = n.sh === 'zone' && !m.size ? map.root.ch.filter(o => o !== n && Math.abs(o.x - n.x) < z.w / 2 && Math.abs(o.y - n.y) < z.h / 2).map(o => [o.id, o.x, o.y]) : [];
+  }
+  const n = find(m.id).n; guide = '';
+  if (m.size) { n.w = Math.max(120, Math.round(m.start[0] + dx)); n.h = Math.max(80, Math.round(m.start[1] + dy)); n.x = m.start[2] + (n.w - m.start[0]) / 2; n.y = m.start[3] + (n.h - m.start[1]) / 2; return show(); }
+  let x = Math.round(m.start[0] + dx), y = Math.round(m.start[1] + dy); const own = new Set(m.with.map(o => o[0]));
+  if (n.sh !== 'zone') { const others = map.root.ch.filter(o => o !== n && o.sh !== 'zone' && !own.has(o.id)), near = (k, v) => others.filter(o => Math.abs(o[k] - v) < 7).sort((p, q) => Math.abs(p[k] - v) - Math.abs(q[k] - v))[0], v = near('x', x), h = near('y', y); if (v) { x = v.x; guide += `<path class="guide" d="M${x} ${Math.min(y, v.y)}V${Math.max(y, v.y)}"/>`; } if (h) { y = h.y; guide += `<path class="guide" d="M${Math.min(x, h.x)} ${y}H${Math.max(x, h.x)}"/>`; } }
+  n.x = x; n.y = y; for (const [i, a, b] of m.with) { const o = find(i).n; o.x = a + x - m.start[0]; o.y = b + y - m.start[1]; } layout();
+}
 {
   const held = new Map(); let m = null, last = 0, lastId = '';
   view.addEventListener('pointerdown', e => {
     if (e.target.closest('button, a') || e.target.isContentEditable) return;
     held.set(e.pointerId, e); const n = e.target.closest('.n');
-    if (held.size === 2) { if (m?.on && m.id) layout(); m = null; return; }
+    if (held.size === 2) { if (m?.on && m.id) { if (m.before) { undo.push(m.before); redo = []; m.before = 0; save(); } layout(); } m = null; return; }
     if (!n) stop();
-    m = { x: e.clientX, y: e.clientY, vx, vy, id: n?.dataset.id }; try { view.setPointerCapture(e.pointerId); } catch {}
+    m = { x: e.clientX, y: e.clientY, vx, vy, id: n?.dataset.id, size: e.target.classList.contains('rz') }; try { view.setPointerCapture(e.pointerId); } catch {}
   });
   view.addEventListener('pointermove', e => {
     if (!held.has(e.pointerId)) return; const r = view.getBoundingClientRect();
@@ -245,6 +357,7 @@ const dock = () => { const g = cur(); for (const i of ['beside', 'del']) $('d-' 
     }
     held.set(e.pointerId, e); if (!m) return;
     const dx = e.clientX - m.x, dy = e.clientY - m.y; if (!m.on && Math.hypot(dx, dy) < 8) return; m.on = 1;
+    if (m.id && isFlow() && !editing && canEdit() && !joining) return dragBox(m, dx / vz, dy / vz);
     if (m.id && m.id !== map.root.id && !editing && canEdit() && !joining) {
       const el = els.get(m.id), p = pos.get(m.id); el.classList.add('drag'); el.style.transform = `translate(${p.x + dx / vz}px, ${p.y + dy / vz}px)`;
       const X = (e.clientX - r.left - vx) / vz, Y = (e.clientY - r.top - vy) / vz, own = new Set(); walk(find(m.id).n, n => own.add(n.id)); m.to = null;
@@ -254,6 +367,7 @@ const dock = () => { const g = cur(); for (const i of ['beside', 'del']) $('d-' 
   });
   const end = e => {
     held.delete(e.pointerId); view.classList.remove('pan'); const q = m; m = null; if (!q) return;
+    if (q.before) { guide = ''; if (e.type === 'pointercancel') { map = JSON.parse(q.before); return show(); } undo.push(q.before); redo = []; sel = q.id; show(); return save(); }
     if (e.type === 'pointercancel') { if (q.on) show(); return; }
     if (q.on) {
       if (q.id && q.to) change(() => { const { n, p } = find(q.id), t = find(q.to); p.ch.splice(p.ch.indexOf(n), 1); delete n.side; if (!t.d) n.side = lighter(); delete t.n.c; t.n.ch.push(n); sel = n.id; });
@@ -261,6 +375,8 @@ const dock = () => { const g = cur(); for (const i of ['beside', 'del']) $('d-' 
       return;
     }
     if (!q.id) return;
+    if (mode === 'recall') { covered.delete(q.id); return show(); }
+    if (mode) return;
     const el = els.get(q.id), g = find(q.id); if (!el || !g) return;
     if (g.n.k === 'amal' && !joining && canEdit()) { const r = el.getBoundingClientRect(), o = (el.dir === 'rtl' ? r.right - e.clientX : e.clientX - r.left) / vz; if (o < 34) { pick(q.id); return change(() => g.n.done ? delete g.n.done : g.n.done = 1); } }
     const twice = e.timeStamp - last < 350 && lastId === q.id; last = e.timeStamp; lastId = q.id;
@@ -280,11 +396,12 @@ addEventListener('paste', async e => {
   if (!editing) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
 });
 addEventListener('keydown', e => {
-  if (!$('show').hidden) return slideKey(e);
+  if (!$('show').hidden) return showKey(e);
+  if (mode && !dlg.open) return modeKey(e);
   if (dlg.open) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), go = f => { e.preventDefault(); f(); };
   if (e.target.isContentEditable) { if (e.isComposing) return; if (e.key === 'Enter' && !e.shiftKey) go(stop); else if (e.key === 'Tab') go(child); else if (e.key === 'Escape') { e.target.textContent = edit.was; stop(); } return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-  if (c) { const f = { z: () => e.shiftKey ? step(redo, undo) : step(undo, redo), y: () => step(redo, undo), f: search, c: copy, x: cut, v: null, d: duplicate, p: pdf }[k]; if (k === 'v' && Store.read('mm:clip', null)) return go(guard(paste)); if (k === 'c' && String(getSelection())) return; if (f) go(['f', 'p', 'c'].includes(k) ? f : guard(f)); return; }
+  if (c) { const f = { z: () => e.shiftKey ? rewind(redo, undo) : rewind(undo, redo), y: () => rewind(redo, undo), f: search, c: copy, x: cut, v: null, d: duplicate, p: pdf }[k]; if (k === 'v' && Store.read('mm:clip', null)) return go(guard(paste)); if (k === 'c' && String(getSelection())) return; if (f) go(['f', 'p', 'c'].includes(k) ? f : guard(f)); return; }
   if (e.target.closest('button, a') && /^(Tab|Enter| )$/.test(e.key)) return;
   if (e.key === 'Escape' && joining) joinEnd(); else if (e.key === 'Tab' && !e.shiftKey && canEdit()) go(child); else if (e.key === 'Enter') go(beside); else if (e.key === 'F2') go(() => edit(sel)); else if (/^(Delete|Backspace)$/.test(e.key)) go(remove); else if (e.key === ' ') go(() => { const { n, p } = cur(); if (p && n.ch.length) fold(n); });
   else if (/^Arrow/.test(e.key)) go(() => { if (e.altKey && /Up|Down/.test(e.key)) return guard(() => move(e.key === 'ArrowUp' ? -1 : 1))(); arrow(/Left|Right/.test(e.key), /Right|Down/.test(e.key) ? 1 : -1); });
@@ -304,16 +421,16 @@ const tiles = list => { const t = `<div class="tiles">${list.map((x, i) => `<but
 const options = (list, now) => Object.entries(list).map(([k, v]) => `<option value="${k}"${k === now ? ' selected' : ''}>${Array.isArray(v) ? v[0] : v.name || v}</option>`).join('');
 
 function details() {
-  const { n } = cur(), off = n.lock ? 'disabled' : ''; let k = n.k;
+  const { n, p } = cur(), off = n.lock ? 'disabled' : ''; let k = n.k;
   open(`<h2>Details</h2><div class="kinds">${Object.entries(MM.kinds).map(([i, v]) => `<button data-k="${i}" aria-pressed="${i === k}" ${off}><b lang="ar">${v[1]}</b>${v[0]}</button>`).join('')}</div>
   <label for="f-src">Source</label><input type="text" id="f-src" list="f-books" dir="auto" ${off} value="${esc(n.src)}" placeholder="Kitab and page, who said it, or surah and ayah"><datalist id="f-books">${MM.views[viewKey()].books.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
   <label class="c"><input type="checkbox" id="f-ok" ${n.ok ? 'checked' : ''}>I have checked this against the source</label>
   <label for="f-note">Note</label><textarea id="f-note" dir="auto" placeholder="Explanation, translation or reminder">${esc(n.note)}</textarea>
-  <label for="f-url">Web link</label><input type="url" id="f-url" value="${esc(n.url)}" placeholder="https://">${row('Cancel', '<button class="p" id="f-go">Save</button>')}`);
+  <label for="f-url">Web link</label><input type="url" id="f-url" value="${esc(n.url)}" placeholder="https://">${p?.k === 'question' ? `<label class="c"><input type="checkbox" id="f-right" ${n.right ? 'checked' : ''}>This is a right answer to the question</label>` : ''}${row('Cancel', '<button class="p" id="f-go">Save</button>')}`);
   each('[data-k]', b => { k = b.dataset.k; pressed('[data-k]', b); });
   $('f-go').onclick = () => {
     let url = $('f-url').value.trim(); if (url && !/^[a-z]+:/i.test(url)) url = 'https://' + url; if (url && !/^https?:\/\/\S+$/i.test(url)) return say('Give a web link that starts with https://');
-    const v = { src: $('f-src').value.trim(), note: $('f-note').value.trim(), ok: $('f-ok').checked ? 1 : 0, url }; dlg.close();
+    const v = { src: $('f-src').value.trim(), note: $('f-note').value.trim(), ok: $('f-ok').checked ? 1 : 0, url, right: $('f-right')?.checked ? 1 : 0 }; dlg.close();
     change(() => { n.k = k; if (k !== 'amal') delete n.done; for (const i in v) v[i] ? n[i] = v[i] : delete n[i]; });
   };
 }
@@ -323,7 +440,7 @@ function style() {
   open(`<h2>Style</h2><label>Colour</label><div class="pick"><button data-c="" aria-pressed="${!n.col}">Theme colour</button>${Object.entries(MM.colors).map(([k, c]) => `<button class="sw" data-c="${k}" aria-label="${k}" aria-pressed="${n.col === k}" style="background:${c[0]}!important;border-color:${c[1]}!important;color:${c[2]}!important">ع</button>`).join('')}</div>
   <label>Icons, up to five</label><div class="pick">${MM.icons.map(i => `<button data-ic="${i}" aria-label="${i.replace(/_/g, ' ')}" aria-pressed="${!!n.ic?.includes(i)}">${icon(i)}</button>`).join('')}</div>
   <label>Text size</label><div class="pick">${Object.entries(MM.sizes).map(([k, v]) => `<button data-sz="${k}" aria-pressed="${(n.sz || '') === k}">${v}</button>`).join('')}</div>
-  <label>Shape</label><div class="pick">${Object.entries(MM.shapes).map(([k, v]) => `<button data-sh="${k}" aria-pressed="${(n.sh || '') === k}">${v}</button>`).join('')}</div>
+  <label>Shape</label><div class="pick">${Object.entries(MM.shapes).filter(([k]) => n.sh === 'zone' ? k === 'zone' : k !== 'zone').map(([k, v]) => `<button data-sh="${k}" aria-pressed="${(n.sh || '') === k}">${v}</button>`).join('')}</div>
   ${row('Done', '<button id="s-pic">' + (n.img ? 'Change picture' : 'Add a picture') + '</button>' + (n.img ? '<button id="s-nopic">Remove picture</button>' : '') + '<button id="s-all">Use this style on its branches</button>')}`);
   each('[data-c]', b => set('col', b.dataset.c)); each('[data-sz]', b => set('sz', b.dataset.sz)); each('[data-sh]', b => set('sh', b.dataset.sh));
   each('[data-ic]', b => { const i = b.dataset.ic, now = n.ic || [], next = now.includes(i) ? now.filter(x => x !== i) : [...now, i].slice(-5); set('ic', next.length ? next : 0); });
@@ -347,8 +464,9 @@ function relation(i) {
   $('r-t').onkeydown = e => { if (e.key === 'Enter') $('r-go').click(); };
   $('r-turn').onclick = () => { dlg.close(); change(() => { [r.a, r.b] = [r.b, r.a]; }); }; $('r-del').onclick = () => { dlg.close(); change(() => map.rel.splice(i, 1)); };
 }
+const tidyUp = () => { stop(); change(tidy); layout(); fit(); };
 function more() {
-  const { p, n } = cur(), [html, wire] = tiles([['translate', 'Write in Lisan al-Dawat', toLisan], ['image', 'Picture', () => $('pic').click()], ['content_copy', 'Copy', copy], ['content_cut', 'Cut', cut], ['content_paste', 'Paste', paste], ['control_point_duplicate', 'Duplicate', duplicate], ['arrow_upward', 'Move up', () => move(-1)], ['arrow_downward', 'Move down', () => move(1)], ...(p && n.ch.length ? [['unfold_less', n.c ? 'Open branch' : 'Close branch', () => fold(n)]] : [])]);
+  const { p, n } = cur(), [html, wire] = tiles([...(isFlow() ? [['schema', 'Tidy up', tidyUp], ['flag', 'Start or end box', () => step('start')]] : []), ['image', 'Picture', () => $('pic').click()], ['content_copy', 'Copy', copy], ['content_cut', 'Cut', cut], ['content_paste', 'Paste', paste], ['control_point_duplicate', 'Duplicate', duplicate], ...(isFlow() ? [] : [['arrow_upward', 'Move up', () => move(-1)], ['arrow_downward', 'Move down', () => move(1)]]), ...(p && n.ch.length ? [['unfold_less', n.c ? 'Open branch' : 'Close branch', () => fold(n)]] : [])]);
   open(`<h2>More for this branch</h2>${html}${row()}`); wire();
 }
 
@@ -374,7 +492,13 @@ async function ayah() {
 
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 function mapsDialog() {
-  open(`<h2>New map</h2><div class="tiles">${MM.templates.map((t, i) => `<button data-t="${i}" title="${t[1]}"><span><b>${t[0]}</b><br><small>${t[1]}</small></span></button>`).join('')}</div><h2>My maps</h2><div class="list" id="m-l"></div>${row('Close', '<button id="m-dev">Open my maps on another device</button>')}`);
+  const pickTab = tab => { pref.tab = tab; savePref(); const list = MM.templates[tab]; $('m-n').innerHTML = `<div class="tiles">${list.map((t, i) => `<button data-t="${i}"><span><b>${t[0]}</b><br><small>${t[1]}</small></span></button>`).join('')}</div>`; pressed('[data-tab]', dlg.querySelector(`[data-tab="${tab}"]`)); each('[data-t]', b => fresh(list[b.dataset.t])); };
+  const fresh = ([name, , root, lines, arrowsList, dir]) => {
+    dlg.close(); if (arrowsList) return begin(stepsToFlow(name === 'Blank workflow' ? 'Untitled workflow' : name, lines, arrowsList));
+    const go = () => begin({ title: root === 'My topic' ? 'Untitled map' : name, root: node(root, 'topic', linesToNodes(lines ?? branches())), font: map.font, theme: map.theme, dir }); lines === null ? askView(go) : go();
+  };
+  open(`<h2>Make something new</h2><div class="pick">${Object.keys(MM.templates).map(t => `<button data-tab="${t}">${t}</button>`).join('')}</div><div id="m-n" style="margin-top:12px"></div><h2>My maps</h2><div class="list" id="m-l"></div>${row('Close', '<button id="m-dev">Open my maps on another device</button>')}`);
+  each('[data-tab]', b => pickTab(b.dataset.tab)); pickTab(MM.templates[pref.tab] ? pref.tab : 'Mind maps');
   const draw = () => {
     const box = $('m-l'); if (!box) return; const ids = Object.keys(Store.index).sort((a, b) => Store.index[b].at - Store.index[a].at);
     box.innerHTML = ids.map(i => { const e = Store.index[i]; return `<div><button class="o" data-o="${esc(i)}"><b dir="auto">${esc(e.title)}</b><small>${i === id ? 'Open now. ' : ''}${e.role === 'viewer' ? 'Shared with you, view only. ' : e.role === 'editor' ? 'Shared with you, can edit. ' : e.shared ? 'Shared by link. ' : ''}${when(e.at)}${e.dirty ? ', not sent yet' : ''}</small></button><button data-c="${esc(i)}" aria-label="Copy map" title="Copy map">${icon('content_copy')}</button><button data-d="${esc(i)}" aria-label="${e.role === 'owner' ? 'Delete map' : 'Remove from list'}" title="${e.role === 'owner' ? 'Delete map' : 'Remove from list'}">${icon('delete')}</button></div>`; }).join('') || '<p>Maps you make or change are kept here.</p>';
@@ -383,7 +507,6 @@ function mapsDialog() {
     each('#m-l [data-d]', async b => { const i = b.dataset.d; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = Store.index[i].role === 'owner' ? 'Delete for good?' : 'Remove?'; return; } try { await Store.remove(i); } catch (e) { return say(e.message); } if (i === id) await openLast(); draw(); });
   };
   draw(); Store.list().then(draw, () => {});
-  each('[data-t]', b => { const [name, , root, lines] = MM.templates[b.dataset.t], go = () => begin({ title: root === 'My topic' ? 'Untitled map' : name, root: node(root, 'topic', linesToNodes(lines ?? branches())), font: map.font, theme: map.theme }); dlg.close(); lines === null ? askView(go) : go(); });
   $('m-dev').onclick = device;
 }
 const linkBox = (i, url, label) => `<label for="${i}">${label}</label><div class="link"><input type="text" id="${i}" readonly value="${esc(url)}"><button data-copy="${i}">Copy</button></div>`;
@@ -400,11 +523,12 @@ async function share() {
   const draw = () => {
     const x = Store.index[id], base = `${location.origin}${location.pathname}?m=${id}`;
     open(`<h2>Share</h2><label class="c"><input type="checkbox" id="h-v" ${x.shared ? 'checked' : ''}><span><b>Anyone with the link can view</b><br>They cannot change it. They always see your latest version.</span></label>
-    ${x.shared ? linkBox('l-v', base, 'View link') + (navigator.share ? '<div class="row"><button id="h-s">Send by WhatsApp, email or another app</button></div>' : '') : ''}
+    ${x.shared ? `<label for="h-m">When someone opens it</label><select id="h-m"><option value="">Show it</option><option value="&play=1">Play it by itself, for a screen or TV</option><option value="&learn=1">Start with flashcards and quiz</option></select>` + linkBox('l-v', base, 'View link') + (navigator.share ? '<div class="row"><button id="h-s">Send by WhatsApp, email or another app</button></div>' : '') : ''}
     <label class="c"><input type="checkbox" id="h-e" ${x.sharedKey ? 'checked' : ''}><span><b>Anyone with a second link can edit</b><br>For people you are working with. Turning it off stops that link.</span></label>
     ${x.sharedKey ? linkBox('l-e', `${base}#e=${x.sharedKey}`, 'Edit link') : ''}
     ${x.shared ? linkBox('l-i', `<iframe src="${base}&embed=1" width="100%" height="480" style="border:0" title="Mind map"></iframe>`, 'Show it inside a web page') : ''}${row('Done')}`);
-    wireCopy(); if ($('h-s')) $('h-s').onclick = () => navigator.share({ title: map.title, url: base }).catch(() => {});
+    wireCopy(); if ($('h-m')) $('h-m').onchange = ev => { $('l-v').value = base + ev.target.value; };
+    if ($('h-s')) $('h-s').onclick = () => navigator.share({ title: map.title, url: $('l-v').value }).catch(() => {});
     const set = async (b, json) => { b.disabled = true; try { await Store.share(id, json); } catch (err) { say(err.message); } draw(); };
     $('h-v').onchange = ev => set(ev.target, { shared: ev.target.checked }); $('h-e').onchange = ev => set(ev.target, { editing: ev.target.checked });
   };
@@ -424,26 +548,27 @@ async function historyView() {
   each('[data-r]', async b => { try { const old = cleanMap((await Store.version(id, b.dataset.r)).data); dlg.close(); change(() => map = old); fit(); say('Earlier version is back. Undo returns to the newer one.'); } catch (e) { say(e.message); } });
 }
 function settings() {
-  open(`<h2>How this map looks</h2><label for="o-t">Colours</label><select id="o-t">${options(MM.themes, map.theme)}</select><label for="o-d">Branches grow</label><select id="o-d">${options(MM.layouts, map.dir)}</select><label for="o-l">Lines</label><select id="o-l">${options(MM.lines, map.line)}</select><label for="o-f">Arabic lettering</label><select id="o-f">${options(MM.fonts, map.font)}</select>${row('Done')}`);
-  for (const [i, k] of [['o-t', 'theme'], ['o-d', 'dir'], ['o-l', 'line'], ['o-f', 'font']]) $(i).onchange = e => { change(() => map[k] = e.target.value); document.fonts.ready.then(() => { layout(); fit(); }); };
+  open(`<h2>How this map looks</h2><label for="o-t">Colours</label><select id="o-t">${options(MM.themes, map.theme)}</select><label for="o-d">Layout</label><select id="o-d">${options(isFlow() ? MM.flowDirs : MM.layouts, map.dir)}</select><label for="o-l">Lines</label><select id="o-l">${options(MM.lines, map.line)}</select><label for="o-f">Arabic lettering</label><select id="o-f">${options(MM.fonts, map.font)}</select>${row('Done')}`);
+  for (const [i, k] of [['o-t', 'theme'], ['o-d', 'dir'], ['o-l', 'line'], ['o-f', 'font']]) $(i).onchange = e => { change(() => map[k] = e.target.value); if (k === 'dir' && isFlow()) { tidy(); layout(); save(); } document.fonts.ready.then(() => { layout(); fit(); }); };
 }
 function deeniSettings() {
-  open(`<h2>Deeni view</h2><label for="v-v">Perspective</label><select id="v-v">${options(MM.views, viewKey())}</select><label for="v-b">Branches it adds, one per line</label><p>Start a line with ${Object.values(MM.kinds).map(k => k[0]).join(', ')} and a colon to set its type.</p><textarea id="v-b" dir="auto" style="min-height:200px">${esc(branches())}</textarea>${row('Close', '<button class="p" id="v-go">Save branches</button><button id="v-r">Put back the original</button>')}`);
+  open(`<h2>Perspective and branches</h2><label for="v-v">Perspective</label><select id="v-v">${options(MM.views, viewKey())}</select><label for="v-b">Branches it adds, one per line</label><p>Start a line with ${Object.values(MM.kinds).map(k => k[0]).join(', ')} and a colon to set its type.</p><textarea id="v-b" dir="auto" style="min-height:200px">${esc(branches())}</textarea>${row('Close', '<button class="p" id="v-go">Save branches</button><button id="v-r">Put back the original</button>')}`);
   $('v-v').onchange = e => { pref.view = e.target.value; savePref(); $('v-b').value = branches(); };
   const set = v => { pref.lenses = { ...pref.lenses, [viewKey()]: v }; savePref(); say('Saved in this browser.'); }; $('v-go').onclick = () => set($('v-b').value.trim()); $('v-r').onclick = () => { set(''); $('v-b').value = branches(); };
 }
-const KEYS = [['Tab', 'Add a branch'], ['Enter', 'Add one beside it'], ['F2 or typing', 'Edit the words'], ['Shift + Enter', 'New line while editing'], ['Delete', 'Delete the branch'], ['Arrows', 'Move around the map'], ['Alt + Up or Down', 'Move the branch up or down'], ['Space', 'Close or open the branch'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + C, X, V, D', 'Copy, cut, paste, duplicate'], ['Ctrl + F', 'Find']];
+const KEYS = [['Tab', 'Add a branch or next step'], ['Enter', 'Add one beside it'], ['F2 or typing', 'Edit the words'], ['Shift + Enter', 'New line while editing'], ['Delete', 'Delete the branch'], ['Arrows', 'Move around the map'], ['Alt + Up or Down', 'Move the branch up or down'], ['Space', 'Close or open the branch'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + C, X, V, D', 'Copy, cut, paste, duplicate'], ['Ctrl + F', 'Find']];
 const help = () => { open(`<h2>Help</h2><p>Tap a branch to select it, tap twice to edit it. Drag it onto another branch to move it there. Drag the empty space to move the map, and pinch or scroll to zoom.</p><p>Your maps are saved to this site as you work. There is no login: this browser holds the key to them. To reach them from elsewhere, use <button id="k-dev" style="color:var(--pri);text-decoration:underline;padding:0;min-height:0">your private link</button>.</p><h2>Keyboard</h2><div class="list">${KEYS.map(k => `<div style="justify-content:space-between"><span>${k[1]}</span><kbd>${k[0]}</kbd></div>`).join('')}</div>${row()}`); $('k-dev').onclick = device; };
 function menu() {
-  const [html, wire] = tiles([['slideshow', 'Present', present], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni view settings', deeniSettings], ['history', 'Earlier versions', historyView]] : []), ['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)], ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['folder_open', 'My maps', mapsDialog], ['help', 'Help and shortcuts', help]]);
+  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['folder_open', 'My maps', mapsDialog], ['help', 'Help and shortcuts', help]]);
   open(`<h2>Menu</h2>${html}<p style="margin-top:16px"><a href="/">All Lisan al-Dawat tools</a></p>${row()}`); wire();
 }
 
 /* ---------- files ---------- */
 async function bring(input, name) { try { const m = await Files.parse(input, name); dlg.close(); begin(m); say('Imported as a new map.'); } catch { say('That could not be read as a mind map.'); } }
 function importView() {
-  open(`<h2>Import</h2><p>WiseMapping, FreeMind or Freeplane (.mm), XMind, OPML, an indented list, or a backup from here. It opens as a new map.</p>${row('Close', '<button class="p" id="i-f">Choose a file</button>')}<label for="i-t">Or paste a list</label><textarea id="i-t" dir="auto" placeholder="Topic&#10;  First point&#10;    Detail&#10;  Second point"></textarea><div class="row"><button id="i-go">Make a map from this list</button></div>`);
+  open(`<h2>Import</h2><p>WiseMapping, FreeMind or Freeplane (.mm), XMind, OPML, an indented list, or a backup from here. It opens as a new map.</p>${row('Close', '<button class="p" id="i-f">Choose a file</button>')}<label for="i-t">Or paste a list</label><textarea id="i-t" dir="auto" placeholder="Topic&#10;  First point&#10;    Detail&#10;  Second point"></textarea><div class="row"><button id="i-go">Make a mind map</button><button id="i-flow">Make a workflow</button></div><p><small>For a workflow, write one step per line. End a line with ? for a decision. To choose the arrows yourself, write lines such as Approved? -> Do the work: Yes</small></p>`);
   $('i-f').onclick = () => $('file').click(); $('i-go').onclick = () => $('i-t').value.trim() ? bring($('i-t').value, 'Imported map') : $('i-t').focus();
+  $('i-flow').onclick = () => { const f = Files.fromSteps($('i-t').value); if (!f) return $('i-t').focus(); dlg.close(); begin(f); };
 }
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(f, f.name); };
 function exportView() {
@@ -460,16 +585,22 @@ function pdf() {
 async function png() {
   await document.fonts.ready; const [a, b, c, d] = bounds(), m = 40, S = Math.min(2, 7000 / Math.max(c - a + 80, d - b + 80)), cv = document.createElement('canvas'), g = cv.getContext('2d'), css = getComputedStyle(view);
   cv.width = (c - a + 2 * m) * S; cv.height = (d - b + 2 * m) * S; g.scale(S, S); g.fillStyle = css.backgroundColor; g.fillRect(0, 0, cv.width, cv.height); g.translate(m - a, m - b);
-  $('links').querySelectorAll('path').forEach(p => { const s = getComputedStyle(p), q = new Path2D(p.getAttribute('d')); g.setLineDash(p.classList.contains('rel') ? [7, 5] : []); if (s.fill !== 'none') { g.fillStyle = s.fill; g.fill(q); } if (s.stroke !== 'none') { g.strokeStyle = s.stroke; g.lineWidth = parseFloat(s.strokeWidth); g.stroke(q); } });
+  const lines = () => $('links').querySelectorAll('path').forEach(p => { const s = getComputedStyle(p), q = new Path2D(p.getAttribute('d')); g.setLineDash(s.strokeDasharray === 'none' ? [] : [7, 5]); if (s.fill !== 'none') { g.fillStyle = s.fill; g.fill(q); } if (s.stroke !== 'none') { g.strokeStyle = s.stroke; g.lineWidth = parseFloat(s.strokeWidth); g.stroke(q); } });
   /* Words are placed line by line where the page itself put them, which keeps Arabic joining and wrapping right. */
   const words = (x, box, p) => {
     const s = getComputedStyle(x), T = x.firstChild; if (!T?.data) return; g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; g.fillStyle = s.color; const lines = [];
     for (const w of T.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(T, w.index); r.setEnd(T, w.index + w[0].length); const q = [...r.getClientRects()]; if (!q.length) continue; const y = (q[0].top + q[0].height / 2 - box.top) / vz, lo = Math.min(...q.map(o => o.left)), hi = Math.max(...q.map(o => o.right)), L = lines.at(-1); if (L && Math.abs(L.y - y) < 4) { L.t += ' ' + w[0]; L.lo = Math.min(L.lo, lo); L.hi = Math.max(L.hi, hi); } else lines.push({ y, t: w[0], lo, hi }); }
     for (const L of lines) { const r = isRtl(L.t); g.direction = r ? 'rtl' : 'ltr'; g.textAlign = r ? 'right' : 'left'; const f = g.measureText('x'); g.fillText(L.t, p.x + ((r ? L.hi : L.lo) - box.left) / vz, p.y + L.y + (f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2); if (s.textDecorationLine === 'line-through') g.fillRect(p.x + (L.lo - box.left) / vz, p.y + L.y, (L.hi - L.lo) / vz, 1); }
   };
-  walk(map.root, n => {
+  const flat = []; walk(map.root, n => flat.push(n)); flat.sort((a, b) => (b.sh === 'zone') - (a.sh === 'zone'));
+  // Areas go behind the arrows, everything else in front.
+  for (const n of flat) { if (n.sh === 'zone') { const p = pos.get(n.id), s = getComputedStyle(els.get(n.id)); if (!p) continue; g.globalAlpha = 1; g.fillStyle = s.backgroundColor; g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, 12); g.fill(); } }
+  lines();
+  flat.forEach(n => {
     const p = pos.get(n.id); if (!p) return; const e = els.get(n.id), s = getComputedStyle(e), box = e.getBoundingClientRect(), bw = parseFloat(s.borderBottomWidth), R = Math.min(parseFloat(s.borderTopLeftRadius) || 0, p.h / 2, p.w / 2);
-    g.setLineDash([]); g.fillStyle = s.backgroundColor; g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, R); g.fill(); g.strokeStyle = s.borderBottomColor; g.setLineDash(s.borderBottomStyle === 'dashed' ? [5, 4] : []);
+    g.setLineDash([]); if (n.sh !== 'zone') { g.fillStyle = s.backgroundColor; g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, R); g.fill(); }
+    if (SHAPES[n.sh]) { const o = getComputedStyle(e.querySelector('.sv path')), q = new Path2D(); q.addPath(new Path2D(SHAPES[n.sh]), new DOMMatrix([p.w / 100, 0, 0, p.h / 100, p.x, p.y])); g.fillStyle = o.fill; g.fill(q); g.strokeStyle = o.stroke; g.lineWidth = 1.8; g.stroke(q); }
+    g.strokeStyle = s.borderBottomColor; g.setLineDash(s.borderBottomStyle === 'dashed' ? [5, 4] : []);
     if (s.borderTopWidth === '0px') { g.lineWidth = bw; g.beginPath(); g.moveTo(p.x, p.y + p.h - bw / 2); g.lineTo(p.x + p.w, p.y + p.h - bw / 2); g.stroke(); }
     else for (const o of n.k === 'ayah' ? [.7, 3.3] : [bw / 2]) { g.lineWidth = n.k === 'ayah' ? 1.3 : bw; g.beginPath(); g.roundRect(p.x + o, p.y + o, p.w - 2 * o, p.h - 2 * o, Math.max(0, R - o)); g.stroke(); }
     g.setLineDash([]);
@@ -484,21 +615,80 @@ async function png() {
 
 /* ---------- presenting: one slide per branch that has something under it ---------- */
 let slides = [], at = 0;
+let showKey = () => {};
+const curtain = (keys, full) => { showKey = keys; $('show').hidden = false; $('show').style.setProperty('--ar', MM.fonts[map.font][1]); if (full) document.documentElement.requestFullscreen?.().catch(() => {}); };
+const flowOrder = () => { const by = new Map(map.root.ch.map(n => [n.id, n])); return Flow.read(map).order.map(i => by.get(i)).filter(n => n.sh !== 'zone'); };
 function present() {
-  slides = []; (function f(n, path) { if (n === map.root || n.ch.length || n.note || n.img) slides.push({ n, path }); n.ch.forEach(c => f(c, [...path, n])); })(map.root, []); at = 0; $('show').hidden = false; $('show').style.setProperty('--ar', MM.fonts[map.font][1]); document.documentElement.requestFullscreen?.().catch(() => {}); slide();
+  slides = []; if (isFlow()) flowOrder().forEach(n => slides.push({ n, path: [], next: map.rel.filter(r => r.a === n.id).map(r => ({ ...find(r.b).n, t: (r.t ? r.t + ': ' : 'Next: ') + find(r.b).n.t })) }));
+  else (function f(n, path) { if (n === map.root || n.ch.length || n.note || n.img) slides.push({ n, path }); n.ch.forEach(c => f(c, [...path, n])); })(map.root, []); at = 0; if (!slides.length) return; curtain(slideKey, true); slide();
 }
 function slide() {
-  const { n, path } = slides[at], line = c => `<li dir="auto" class="${c.k === 'ayah' ? 'q' : ''}">${esc(c.t)}${c.src ? `<small dir="auto">${esc(srcShow(c.src))}</small>` : ''}</li>`, long = n.k === 'ayah' || n.t.length > 160;
-  $('show').innerHTML = `<div class="in"><div><div class="path" dir="auto">${path.map(p => esc(p.t.split('\n')[0].slice(0, 60))).join(' / ')}</div>${long ? `<ul>${line(n)}</ul>` : `<h1 dir="auto">${esc(n.t)}</h1>`}${n.img ? `<img alt="" src="${n.img}">` : ''}${n.src && !long ? `<small dir="auto">${esc(srcShow(n.src))}</small>` : ''}${n.note ? `<p dir="auto" style="white-space:pre-wrap;font-size:20px">${esc(n.note)}</p>` : ''}<ul>${n.ch.map(line).join('')}</ul></div></div><nav><button id="p-b" ${at ? '' : 'disabled'}>Back</button><span>${at + 1} of ${slides.length}</span><button id="p-x">Finish</button><button id="p-n" ${at < slides.length - 1 ? '' : 'disabled'}>Next</button></nav>`;
+  const { n, path, next } = slides[at], line = c => `<li dir="auto" class="${c.k === 'ayah' ? 'q' : ''}">${esc(c.t)}${c.src ? `<small dir="auto">${esc(srcShow(c.src))}</small>` : ''}</li>`, long = n.k === 'ayah' || n.t.length > 160;
+  $('show').innerHTML = `<div class="in"><div><div class="path" dir="auto">${path.map(p => esc(p.t.split('\n')[0].slice(0, 60))).join(' / ')}</div>${long ? `<ul>${line(n)}</ul>` : `<h1 dir="auto">${esc(n.t)}</h1>`}${n.img ? `<img alt="" src="${n.img}">` : ''}${n.src && !long ? `<small dir="auto">${esc(srcShow(n.src))}</small>` : ''}${n.note ? `<p dir="auto" style="white-space:pre-wrap;font-size:20px">${esc(n.note)}</p>` : ''}<ul>${(next || n.ch).map(line).join('')}</ul></div></div><nav><button id="p-b" ${at ? '' : 'disabled'}>Back</button><span>${at + 1} of ${slides.length}</span><button id="p-x">Finish</button><button id="p-n" ${at < slides.length - 1 ? '' : 'disabled'}>Next</button></nav>`;
   $('p-b').onclick = () => turn(-1); $('p-n').onclick = () => turn(1); $('p-x').onclick = presentEnd;
 }
 const turn = by => { if (slides[at + by]) { at += by; slide(); } };
 const presentEnd = () => { $('show').hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
 const slideKey = e => { if (e.key === 'Escape') presentEnd(); else if (/^(ArrowRight|ArrowDown|PageDown| )$/.test(e.key)) { e.preventDefault(); turn(1); } else if (/^(ArrowLeft|ArrowUp|PageUp)$/.test(e.key)) { e.preventDefault(); turn(-1); } };
 
+/* ---------- learning ---------- */
+function learn() {
+  stop(); const cards = Learn.cards(map).length, quiz = Learn.quiz(map).length, enough = map.root.ch.length > 1;
+  const list = [['style', 'Flashcards', cards ? `${cards} cards from this map` : 'Add branches or notes first', cards, () => { curtain(endKey); Learn.runCards(map, presentEnd); }], ['quiz', 'Quiz', quiz ? `${quiz} questions` : 'Needs a few more branches', quiz, () => { curtain(endKey); Learn.runQuiz(map, presentEnd); }], ['visibility_off', 'Hide and recall', 'Boxes are covered. Remember, then tap to check.', enough, recall]];
+  open(`<h2>Learn from this map</h2><div class="list">${list.map((x, i) => `<button data-i="${i}" ${x[3] ? '' : 'disabled'}><b>${icon(x[0])} ${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>${role === 'viewer' ? '' : '<p style="margin-top:14px">To write your own quiz, set a branch to Question in Details, add the answers under it, and mark the right ones in their Details.</p>'}${row()}`);
+  each('.list [data-i]', b => { dlg.close(); list[b.dataset.i][4](); });
+}
+const endKey = e => { if (e.key === 'Escape') presentEnd(); };
+function recall() {
+  stop(); mode = 'recall'; shown = new Set(); walk(map.root, n => shown.add(n.id)); covered = new Set([...shown].filter(i => { const g = find(i); return g.p && g.n.sh !== 'zone' && (isFlow() ? g.n !== flowOrder()[0] : g.d > 1 || !g.p.ch.some(c => c.ch.length)); }));
+  const all = new Set(covered); show(); fit();
+  $('play').innerHTML = '<span>Tap a box to check it</span><button id="y-all">Show all</button><button id="y-hide">Hide again</button><button id="y-end">Finish</button>'; $('play').hidden = false;
+  $('y-all').onclick = () => { covered.clear(); show(); }; $('y-hide').onclick = () => { covered = new Set(all); show(); }; $('y-end').onclick = leave;
+}
+
+/* ---------- display: the map draws itself, piece by piece, for a screen or TV ---------- */
+let playing = null;
+function play(loop = pref.loop) {
+  stop(); if (dlg.open) dlg.close(); mode = 'play'; playing = { at: 0, run: true, loop, seen: Date.now(), timer: 0 };
+  $('play').innerHTML = `<button id="y-b" aria-label="Back">${icon('skip_previous')}</button><button id="y-p" aria-label="Pause or play"></button><button id="y-n" aria-label="Next">${icon('skip_next')}</button><select id="y-s" aria-label="Speed"><option value="1.7">Slow</option><option value="1">Normal</option><option value="0.55">Fast</option></select><button id="y-l">${icon('repeat')}Repeat</button><button id="y-end">Finish</button>`; $('play').hidden = false;
+  $('y-s').value = pref.pace || '1'; $('y-s').onchange = e => { pref.pace = e.target.value; savePref(); scene(); };
+  $('y-b').onclick = () => { playing.at = Math.max(0, playing.at - 1); scene(); }; $('y-n').onclick = () => { playing.at++; scene(); };
+  $('y-p').onclick = () => { playing.run = !playing.run; scene(); }; $('y-l').onclick = () => { playing.loop = pref.loop = !playing.loop; savePref(); scene(); }; $('y-end').onclick = leave;
+  document.documentElement.requestFullscreen?.().catch(() => {}); navigator.wakeLock?.request('screen').then(w => { if (mode === 'play') playing.wake = w; else w.release(); }).catch(() => {});
+  awake(); scene();
+}
+const order = () => { if (isFlow()) return flowOrder(); const l = []; walk(map.root, n => l.push(n)); return l; };
+async function scene() {
+  const p = playing, list = order(); clearTimeout(p.timer); if (!list.length) return leave();
+  if (p.at > list.length) { if (!p.loop) { p.at = list.length; p.run = false; } else { p.at = 0; await renew(p); if (playing !== p) return; return scene(); } }
+  const end = p.at === list.length, n = end ? null : list[p.at];
+  shown = new Set(list.slice(0, p.at + 1).map(x => x.id)); if (isFlow()) map.root.ch.forEach(x => { if (x.sh === 'zone') shown.add(x.id); }); latest = n?.id || '';
+  show(); world.classList.add('glide'); if (end) fit(true); else focusOn(n);
+  $('y-p').innerHTML = icon(p.run ? 'pause' : 'play_arrow'); $('y-l').setAttribute('aria-pressed', !!p.loop);
+  if (p.run) p.timer = setTimeout(() => { p.at++; scene(); }, (end ? 6000 : 1500 + Math.min(12000, n.t.length * 45) + (n.img ? 1500 : 0)) * +(pref.pace || 1));
+}
+/* Before each repeat, a shared or saved map is read again, so a screen shows new notices by itself. */
+async function renew(p) {
+  if (!id || Store.isLocal(id) || Store.index[id]?.dirty || Date.now() - p.seen < 60000) return; p.seen = Date.now(); const rev = Store.index[id]?.rev;
+  try { const got = await Store.open(id); if (playing === p && got.rev !== rev) { map = cleanMap(got.data); role = got.role; cur(); } } catch {}
+}
+function focusOn(n) {
+  const a = pos.get(n.id), from = isFlow() ? map.rel.filter(r => r.b === n.id && shown.has(r.a)).map(r => r.a)[0] : find(n.id).p?.id, b = pos.get(from) || a, W = view.clientWidth, H = view.clientHeight;
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.max(a.x + a.w, b.x + b.w) - x, h = Math.max(a.y + a.h, b.y + b.h) - y; vz = Math.max(.3, Math.min(2.2, W * .8 / w, H * .6 / h));
+  // When both do not fit at a readable size, the new one matters more.
+  const one = vz < .75; if (one) vz = Math.min(1.6, W * .8 / a.w, H * .6 / a.h); vx = W / 2 - (one ? a.x + a.w / 2 : x + w / 2) * vz; vy = H / 2 - (one ? a.y + a.h / 2 : y + h / 2) * vz; camera();
+}
+let quiet = 0; const awake = () => { $('play').classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => { if (mode === 'play' && playing.run) $('play').classList.add('idle'); }, 3500); };
+addEventListener('pointermove', awake); addEventListener('pointerdown', awake);
+function leave() {
+  clearTimeout(playing?.timer); playing?.wake?.release().catch(() => {}); playing = null; mode = ''; shown = covered = null; latest = ''; world.classList.remove('glide'); $('play').hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); show(); fit();
+}
+function modeKey(e) { awake(); if (e.key === 'Escape') leave(); else if (mode === 'play') { if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('y-p').click(); } else if (e.key === 'ArrowRight') $('y-n').click(); else if (e.key === 'ArrowLeft') $('y-b').click(); } }
+
 /* ---------- buttons, saving, start ---------- */
 $('b-maps').onclick = mapsDialog; $('b-find').onclick = search; $('b-share').onclick = share; $('b-menu').onclick = menu;
-$('b-undo').onclick = () => step(undo, redo); $('b-redo').onclick = () => step(redo, undo);
+$('b-undo').onclick = () => rewind(undo, redo); $('b-redo').onclick = () => rewind(redo, undo);
 $('z-in').onclick = () => zoom(1.25); $('z-out').onclick = () => zoom(.8); $('z-fit').onclick = () => fit(true);
 $('title').onchange = e => change(() => map.title = e.target.value.trim() || 'Untitled map');
 $('need').onclick = () => { const m = []; walk(map.root, n => { if (MM.needSource.includes(n.k) && !n.src) m.push(n.id); }); goTo(m[(m.indexOf(sel) + 1) % m.length]); details(); $('f-src').focus(); };
@@ -516,21 +706,22 @@ Store.on.conflict = i => {
 let looked = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { stop(); Store.flush(); return; }
-  if (!id || Store.isLocal(id) || Store.index[id]?.dirty || Date.now() - looked < 5000) return; looked = Date.now(); const was = id, rev = Store.index[id]?.rev;
-  try { const got = await Store.open(id); if (was === id && !editing && !Store.index[id].dirty && got.rev !== rev) { const keep = [vx, vy, vz], s = sel; use(got.data, id, got.role); sel = find(s) ? s : map.root.id; [vx, vy, vz] = keep; camera(); show(); } } catch {}
+  if (mode || !id || Store.isLocal(id) || Store.index[id]?.dirty || Date.now() - looked < 5000) return; looked = Date.now(); const was = id, rev = Store.index[id]?.rev;
+  try { const got = await Store.open(id); if (was === id && !editing && !mode && !Store.index[id].dirty && got.rev !== rev) { const keep = [vx, vy, vz], s = sel; use(got.data, id, got.role); sel = find(s) ? s : map.root.id; [vx, vy, vz] = keep; camera(); show(); } } catch {}
 });
 async function openLast() {
   const ids = Object.keys(Store.index).sort((a, b) => Store.index[b].at - Store.index[a].at), last = Store.read('mm:last', '');
   for (const i of [last, ...ids]) if (Store.index[i] && await openMap(i)) return; use(sample(), null, 'owner');
 }
-const sample = () => ({ title: 'Sample: العلم', root: node('العلم\nKnowledge', 'topic', [
-  node('What the Quran says', 'topic', [node('وَقُل رَّبِّ زِدْنِي عِلْمًا', 'ayah', [], { src: 'طه 20:114', lock: 1 })], { side: 1 }),
-  node('Questions for my teacher', 'question', [], { side: 1, ic: ['help'] }),
-  node('What is narrated', 'topic', [node('Write a narration about knowledge here', 'hadith')], { side: -1 }),
-  node('Adab of seeking it', 'topic', [node('Begin with niyyat'), node('Respect the teacher'), node('Write down what you hear')], { side: -1 }),
-  node('What I will do', 'amal', [node('Read for ten minutes after Fajr', 'amal', [], { done: 1 }), node('Teach one thing to someone at home', 'amal')], { side: -1, col: 'gold' })]) });
+const sample = () => ({ title: 'Sample map', theme: 'colorful', root: node('Your ideas\non one page', 'topic', [
+  node('Mind maps', 'topic', [node('Break a subject into branches'), node('Add colours, icons and pictures'), node('Join two ideas with a line')], { side: 1, ic: ['lightbulb'] }),
+  node('Workflows', 'topic', [node('Steps, decisions and arrows'), node('Move the boxes anywhere')], { side: 1, ic: ['flag'] }),
+  node('Displays', 'topic', [node('Play a map on a screen or TV'), node('It repeats and shows your latest changes')], { side: 1, ic: ['groups'] }),
+  node('Learning', 'topic', [node('Flashcards and quizzes from any map'), node('Cover the boxes and test yourself')], { side: -1, ic: ['school'] }),
+  node('Deeni tools', 'topic', [node('Insert exact ayat'), node('Keep the source with every quote')], { side: -1, ic: ['mosque'] }),
+  node('Try it now', 'amal', [node('Tap My maps to make your own', 'amal'), node('Share it with a link', 'amal')], { side: -1 })]) });
 const ask = new URLSearchParams(location.search), hash = location.hash.slice(1), embed = ask.has('embed');
-new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w !== view.seen) { view.seen = w; fit(); } }).observe(view);
+new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w !== view.seen) { view.seen = w; if (mode === 'play') scene(); else fit(); } }).observe(view);
 (async () => {
   const wanted = /^[\w-]{10,40}$/.test(ask.get('m') || '') ? ask.get('m') : '', edit = /^e=[\w-]{20,64}$/.test(hash) ? hash.slice(2) : '', me = /^me=[\w-]{32,128}$/.test(hash) ? hash.slice(3) : '';
   // Secret parts leave the address bar at once, so copying the address never gives them away.
@@ -538,10 +729,11 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
   document.body.classList.toggle('embed', embed);
   use(sample(), null, 'owner');
   if (wanted) { if (!await openMap(wanted, edit)) $('state').textContent = 'That map could not be opened'; } else await openLast();
+  if (wanted && id === wanted) { if (ask.has('play')) play(true); else if (ask.has('learn')) learn(); }
   if (me && me !== Store.keys()[0]) {
     open(`<h2>Bring your maps to this device?</h2><p>Only continue if this is your own private link. Maps you make here will be saved with it. Maps already in this browser stay.</p>${row('Not now', '<button class="p" id="me-go">Bring my maps</button>')}`);
     $('me-go').onclick = async () => { Store.addKey(me); try { await Store.list(); } catch (e) { say(e.message); } mapsDialog(); };
   }
-  Store.flush(); document.fonts.ready.then(() => { layout(); fit(); });
+  Store.flush(); document.fonts.ready.then(() => { layout(); if (mode === 'play') scene(); else fit(); });
 })();
 })();

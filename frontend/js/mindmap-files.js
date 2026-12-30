@@ -1,12 +1,13 @@
 /* Reading and writing map files for the Mind Map tool. */
 const Files = (() => {
-  const kindOf = label => Object.keys(MM.kinds).find(k => MM.kinds[k][0] === label);
+  const kindOf = kindNamed;
 
   function outline(map) {
     let s = '';
     walk(map.root, (n, p, d) => {
       const text = n.t.replace(/\n/g, ' '), kind = n.k === 'topic' ? '' : `[${MM.kinds[n.k][0]}] `, pad = '  '.repeat(Math.max(0, d - 1));
       s += d ? `${pad}- ${kind}${text}${n.src ? ` (${n.src})` : ''}${n.url ? ` ${n.url}` : ''}\n` : `# ${text}\n\n`;
+      if (map.type === 'flow') map.rel.filter(r => r.a === n.id).forEach(r => { const to = map.root.ch.find(x => x.id === r.b); if (to) s += `${pad}  > Next${r.t ? ` (${r.t})` : ''}: ${to.t.replace(/\n/g, ' ')}\n`; });
       if (n.note) s += `${pad}  > ${n.note.replace(/\n/g, ' ')}\n`;
     });
     return s;
@@ -105,5 +106,19 @@ const Files = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 
-  return { outline, freemind, parse, download };
+  /* One step per line, or "From -> To: label" lines. A name ending in ? becomes a decision. */
+  function fromSteps(text) {
+    const boxes = [], arrows = [], seen = new Map(), at = t => { t = t.trim(); if (!seen.has(t)) { seen.set(t, boxes.length); boxes.push([/[?؟]$/.test(t) ? 'decision' : 'step', t]); } return seen.get(t); };
+    const lines = text.split(/\r?\n/).map(l => l.trim().replace(/^([-*+•]|\d+[.)])\s+/, '')).filter(Boolean), drawn = lines.some(l => /->|→|⇒/.test(l)); let last = -1;
+    for (const l of lines) {
+      if (!drawn) { boxes.push([/[?؟]$/.test(l) ? 'decision' : 'step', l]); if (last >= 0) arrows.push([last, boxes.length - 1]); last = boxes.length - 1; continue; }
+      const m = l.match(/^(.*(?:->|→|⇒)[^:]*?)(?::\s*(.*))?$/); if (!m) { at(l); continue; }
+      const names = m[1].split(/->|→|⇒/).filter(x => x.trim()).map(at); names.slice(1).forEach((b, i) => { if (names[i] !== b) arrows.push([names[i], b, i === names.length - 2 ? m[2] || '' : '']); });
+    }
+    if (!boxes.length) return null;
+    const into = new Set(arrows.map(a => a[1])), out = new Set(arrows.map(a => a[0])); boxes.forEach((b, i) => { if (b[0] === 'step' && boxes.length > 1 && (!into.has(i) || !out.has(i))) b[0] = 'start'; });
+    return stepsToFlow('Untitled workflow', boxes, arrows);
+  }
+
+  return { outline, fromSteps, freemind, parse, download };
 })();
