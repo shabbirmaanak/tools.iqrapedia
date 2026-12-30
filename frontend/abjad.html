@@ -181,6 +181,11 @@ globalThis.tailwind.config = {
             #bkMobile { display: flex; }
         }
 
+        /* Collapsible section summaries: a little breathing room between the
+           native disclosure triangle and the first piece of opened content. */
+        main details > summary { padding-left: 4px; cursor: pointer; }
+        main details[open] > summary { margin-bottom: 4px; }
+
         .chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px,1fr)); gap: 8px; direction: rtl; }
         .ch { border: 1px solid var(--abjad-line); border-radius: 8px; text-align: center; padding: 4px 0 6px; background: var(--abjad-card); }
         .ch .ar { font-size: 26px; line-height: 1.4; display: block; }
@@ -333,11 +338,11 @@ globalThis.tailwind.config = {
         </section>
 
         <!-- Tarikh maker -->
-        <section id="tarikh" class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-            <div>
-                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Tarikh maker <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">صنعة التاريخ</span></h2>
+        <details id="tarikh" class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <summary class="cursor-pointer select-none">
+                <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Tarikh maker <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">صنعة التاريخ</span></h2>
                 <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Write a chronogram: a phrase whose letters add up to a year. Set the year, draft the phrase, and see how far off it is and what would close the gap. Tap a suggestion to use it.</p>
-            </div>
+            </summary>
             <div class="tarikh-grid">
                 <div class="flex flex-col gap-gutter-md">
                     <div>
@@ -398,33 +403,33 @@ globalThis.tailwind.config = {
                 <div id="ckOut" aria-live="polite"></div>
             </div>
             <p class="font-body text-label-sm text-light-on-surface-variant">Suggested words come from a short built-in list of common chronogram words and use the order and rules you have set.</p>
-        </section>
+        </details>
 
         <!-- Rules -->
-        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-            <div>
-                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Rules <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">القواعد</span></h2>
+        <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <summary class="cursor-pointer select-none">
+                <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Rules <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">القواعد</span></h2>
                 <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Scholars differ on some letters. Turn on the conventions you follow; diacritics and tatweel are always ignored.</p>
-            </div>
+            </summary>
             <div class="rules-grid" id="rules"></div>
-        </section>
+        </details>
 
         <!-- Details -->
-        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-            <div>
-                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Details <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">التفاصيل</span></h2>
+        <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <summary class="cursor-pointer select-none">
+                <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Details <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">التفاصيل</span></h2>
                 <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Counts for the text above.</p>
-            </div>
+            </summary>
             <div class="stats-grid" id="stats"></div>
             <div class="lists-grid" id="lists"></div>
-        </section>
+        </details>
 
         <!-- Frequency -->
-        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-            <div>
-                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Letter frequency <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">تكرار الحروف</span></h2>
+        <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <summary class="cursor-pointer select-none">
+                <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Letter frequency <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">تكرار الحروف</span></h2>
                 <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">How often each letter appears, its value, and its subtotal.</p>
-            </div>
+            </summary>
             <div class="freq-grid" id="freq"></div>
 
             <div class="pt-gutter-sm border-t border-light-outline-variant">
@@ -437,15 +442,15 @@ globalThis.tailwind.config = {
                     <p class="mt-gutter-xs">It can group unrelated words that happen to end up with the same letters, and it will miss genuinely related words with an irregular (weak-letter) root. Treat a grouping as a starting point to check, not a ruling.</p>
                 </details>
             </div>
-        </section>
+        </details>
 
         <!-- Number to letters + Saved -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
-            <section class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-                <div>
-                    <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Number to letters <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">العدد إلى حروف</span></h2>
+            <details class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                <summary class="cursor-pointer select-none">
+                    <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Number to letters <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">العدد إلى حروف</span></h2>
                     <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Write a number as abjad letters, largest first, in the current order.</p>
-                </div>
+                </summary>
                 <div class="row">
                     <label for="num" class="sr-only">Number</label>
                     <input type="number" id="num" min="1" max="99999" value="110" inputmode="numeric" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg w-32">
@@ -453,28 +458,28 @@ globalThis.tailwind.config = {
                 </div>
                 <div id="n2l" class="ar" lang="ar"></div>
                 <div id="n2lValue"></div>
-            </section>
-            <section class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-                <div>
-                    <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Saved <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">المحفوظات</span></h2>
+            </details>
+            <details class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                <summary class="cursor-pointer select-none">
+                    <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Saved <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">المحفوظات</span></h2>
                     <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Tap one to load it again. Saved in this browser only.</p>
-                </div>
+                </summary>
                 <ul id="hist"></ul>
-            </section>
+            </details>
         </div>
 
         <!-- Value chart -->
-        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-            <div>
-                <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Value chart <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">جدول الأبجد</span></h2>
+        <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <summary class="cursor-pointer select-none">
+                <h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Value chart <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">جدول الأبجد</span></h2>
                 <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs" id="chartSub"></p>
-            </div>
+            </summary>
             <div class="chart-grid" id="chart"></div>
-        </section>
+        </details>
 
         <!-- Display settings -->
-        <section class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-            <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Display <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">العرض</span></h2>
+        <details class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <summary class="cursor-pointer select-none"><h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Display <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">العرض</span></h2></summary>
             <div class="flex flex-wrap gap-gutter-md items-center">
                 <label class="flex items-center gap-gutter-xs font-body text-body-md">Arabic font
                     <select id="font" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs">
@@ -494,11 +499,11 @@ globalThis.tailwind.config = {
                 </label>
             </div>
             <p class="font-body text-body-md text-light-on-surface-variant">Urdu and Lisan al-Dawat letters count as their Arabic source: پ as ب, چ as ج, ژ as ز, گ and ک as ك, ٹ as ت, ڈ as د, ڑ as ر, ں as ن, ہ and ھ as ه, ی and ے as ي.</p>
-        </section>
+        </details>
 
         <!-- Bookmarklet -->
-        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
-            <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Quick lookup anywhere</h2>
+        <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <summary class="cursor-pointer select-none"><h2 class="font-headline text-headline-md text-light-on-surface inline-flex items-center gap-gutter-xs">Quick lookup anywhere</h2></summary>
             <p class="font-body text-body-md text-light-on-surface-variant">A tiny bookmark that works on any page: select Arabic text, open it, and see the abjad value right there &mdash; nothing leaves your browser, same as this page. It uses the default (Mashriqi) values and ignores every rule toggle above; come back here for anything more precise.</p>
             <div class="row items-center flex-wrap gap-gutter-sm" id="bkDesktop">
                 <a id="bookmarkletLink" href="#" class="btn pri" draggable="true" onclick="return false" title="Drag me to your bookmarks bar">&#128269; Abjad value</a>
@@ -509,7 +514,7 @@ globalThis.tailwind.config = {
                 <p class="font-body text-body-md text-light-on-surface-variant">On a phone there's no bookmarks bar to drag to, but it still works: tap <b>Copy the code</b> below, then in your browser add a new bookmark (or edit any existing one), name it "Abjad value", and paste the copied code as its address. Open that bookmark any time you've selected Arabic text on another page.</p>
                 <button class="btn pri w-fit" id="bookmarkletCopyMobile">Copy the code</button>
             </div>
-        </section>
+        </details>
     </main>
 
     <!-- Share card dialog -->
