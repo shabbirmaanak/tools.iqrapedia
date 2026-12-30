@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Chogadiya</title>
+<meta name="claude:search" content="Chogadiya (planetary hours) tool. The first screen is a realistic analog clock with the Sun, Moon or planet of the present ghari in the middle, whether the time is excellent, good, normal or unfavourable, and when it ends. The screen takes the colour of the effect: green, blue, grey or red. A second tab, Sa'at, lists all 24 day and night times of any date with a picture of each planet, its effect, and its start and end. It works for any town.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--FONTS--><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600&family=Hanken+Grotesk:wght@400;600&display=swap"><!--/FONTS-->
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#14211d;--soft:#55625d;--line:#d9dfdb;--tint:#eef3ef;--plate:#fdfdf9;--E:#0d7349;--G:#1560b3;--N:#646a70;--U:#b0281f;--Et:#0d7349;--Gt:#1560b3;--Nt:#575d63;--Ut:#b0281f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101714;--ink:#edf3ef;--soft:#a6b4ad;--line:#2b3832;--tint:#18221d;--plate:#18221d;--E:#0b5f3c;--G:#124f94;--N:#52585d;--U:#932019;--Et:#5fd3a0;--Gt:#86bdfa;--Nt:#b8bfc5;--Ut:#ff978c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101714;--ink:#edf3ef;--soft:#a6b4ad;--line:#2b3832;--tint:#18221d;--plate:#18221d;--E:#0b5f3c;--G:#124f94;--N:#52585d;--U:#932019;--Et:#5fd3a0;--Gt:#86bdfa;--Nt:#b8bfc5;--Ut:#ff978c}
+*{box-sizing:border-box;min-width:0}
+ html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+main{flex:1;overflow:auto;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Reem Kufi","Hanken Grotesk",sans-serif;line-height:1.1;margin:0;font-weight:600}
+.big{word-spacing:.12em}
+h2{font-size:clamp(26px,4vw,36px)}p{margin:0}
+.band{padding:24px max(16px,calc((100vw - 720px)/2)) 40px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 16px}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--soft);background:var(--bg);padding:8px 12px;width:100%}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.E{--q:var(--E);--qt:var(--Et)}.G{--q:var(--G);--qt:var(--Gt)}.N{--q:var(--N);--qt:var(--Nt)}.U{--q:var(--U);--qt:var(--Ut)}
+#hero{background:var(--q);color:#fff;transition:background .5s;min-height:100%;display:flex;flex-direction:column;padding:12px max(16px,calc((100vw - 1160px)/2)) 20px}
+#hero header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#hero h1{font-size:24px}#hero header button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hero button{background:rgba(0,0,0,.22);border:0;color:#fff}
+#note{padding-top:8px}
+#hero .cols{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;gap:16px;text-align:center}
+#name{font-size:clamp(24px,3vw,34px)}#eff{font-size:clamp(38px,5.4vw,68px)}
+#until{font-size:clamp(20px,2.4vw,28px);margin-top:10px}
+@media(min-width:900px){#hero .cols{flex-direction:row;justify-content:center;gap:72px;text-align:start}}
+nav{display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid var(--line);background:var(--bg);padding:0 max(0px,calc((100vw - 720px)/2)) env(safe-area-inset-bottom,0px)}
+nav a{padding:14px 4px;text-align:center;text-decoration:none;color:var(--soft);font-weight:600;font-size:15px;min-height:52px;border-top:3px solid transparent;margin-top:-1px}
+nav a[aria-current]{color:var(--ink);border-color:var(--ink)}nav a:focus-visible{outline-offset:-3px}
+#clock{position:relative;width:min(100%,48vh,560px);flex:none;aspect-ratio:1;border-radius:50%;isolation:isolate;box-shadow:0 26px 50px -12px rgba(0,0,0,.6),0 6px 12px rgba(0,0,0,.35);background:conic-gradient(from 20deg,#f7f9fa,#8b949b 8%,#dfe4e7 15%,#6f787f 24%,#c3cacf 32%,#fbfcfd 41%,#89929a 50%,#e6eaed 58%,#666f76 68%,#b9c1c6 77%,#f3f5f6 86%,#8f989f 94%,#f7f9fa)}
+@media(min-width:900px){#clock{width:min(100%,66vh,560px)}}
+@media(max-height:660px) and (max-width:899px){#clock{width:min(100%,46vh)}#hero .cols{gap:8px!important}}
+#clock::before{content:"";position:absolute;inset:2.2%;border-radius:50%;background:linear-gradient(145deg,#4c545a,#d9dee1 48%,#fff 60%,#7a838a);z-index:-1}
+#clock::after{content:"";position:absolute;inset:4%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 62% 40% at 34% 15%,rgba(255,255,255,.2),rgba(255,255,255,.05) 58%,transparent 60%);box-shadow:inset 0 7px 16px rgba(0,0,0,.65),inset 0 -2px 5px rgba(255,255,255,.25)}
+#dial{position:absolute;inset:4%;width:92%;height:92%;display:block;border-radius:50%;background:#0a0f1f url(/static/chogadiya/img/sky.webp) center/cover}
+#dial .s{cursor:pointer}#dial text{font-family:"Hanken Grotesk",system-ui,sans-serif;font-weight:600}#dial #nums text{font-family:"Reem Kufi","Hanken Grotesk",sans-serif}
+#hs,#hh,#hm,#sh,#sm,#ss{transform-box:view-box;transform-origin:0 0}#hands{pointer-events:none}
+.tick #hs,.tick #ss{transition:transform .14s cubic-bezier(.3,1.9,.6,1)}
+.nav{display:flex;gap:8px;align-items:center;margin-bottom:14px}.nav input{flex:1;text-align:center}
+.foot{display:flex;gap:8px;margin-top:16px}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li>div{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;gap:4px 18px;align-items:center;border-bottom:1px solid var(--line);padding:10px 8px}
+li small{display:block;font-size:14px;color:var(--soft)}li.now small{color:#fff}li b{font-size:19px;line-height:1.2}li em{display:block;font-size:15px}
+.sub{color:var(--soft);margin:2px 0 10px}ol+h2{margin-top:32px}
+li time{white-space:nowrap;font-variant-numeric:tabular-nums}
+li b{font-weight:600}li em{font-style:normal;font-weight:600;color:var(--qt)}
+li.now>div{background:var(--q);color:#fff;border-radius:10px}li.now em{color:#fff}
+details{margin-top:28px;border-top:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;font-weight:600;min-height:44px}dialog details{margin-top:8px}
+li img{width:100%;display:block}
+
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(480px,calc(100vw - 24px));max-height:88vh;padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:26px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#gps{display:block;width:100%;margin-bottom:10px;background:var(--E);color:#fff;border:0}
+#cities{max-height:34vh;overflow:auto;margin:10px 0;border:1px solid var(--line);border-radius:10px}
+#cities button small{color:var(--soft);font-size:14px}#cities button{display:block;width:100%;border:0;border-radius:0;text-align:start;border-bottom:1px solid var(--line)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}form .w{grid-column:1/-1}label{font-size:14px;color:var(--soft)}
+#msg{color:var(--Ut);min-height:1.5em}
+[hidden]{display:none!important}
+@media(max-width:760px){li>div{grid-template-columns:52px minmax(0,1fr) auto auto;gap:4px 10px;padding-inline:4px}li time{font-size:15px;width:4.6em}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+li time{min-width:4.6em}</style></head><body>
+<main id="main">
+<section id="hero" class="N" data-v="clock">
+ <header><h1>Chogadiya</h1><button id="loc" aria-haspopup="dialog">Choose city</button></header><p id="note" role="status" hidden></p>
+ <div class="cols">
+  <div id="clock"><svg id="dial" viewBox="0 0 600 600" role="img" aria-label="Analog clock"><g id="ring"></g><g id="center"></g><g id="marks"></g><g id="nums"></g><g id="hands"></g></svg></div>
+  <div><p id="eff" class="big"></p><p id="name" class="big"></p><p id="until"></p></div>
+ </div>
+</section>
+<section class="band" data-v="saat" hidden>
+ <div class="nav"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date"><button id="nxt" aria-label="Next day">›</button></div>
+ <h2>Day</h2><p class="sub" id="dinfo"></p><ol id="day"></ol>
+ <h2>Night</h2><p class="sub" id="ninfo"></p><ol id="night"></ol>
+ <div class="foot"><button id="today">Today</button><button id="fmt"></button></div></section>
+</main>
+<nav aria-label="Main"><a href="#clock">Clock</a><a href="#saat">Sa'at</a></nav>
+<dialog id="dlg" aria-labelledby="dh"><div class="top"><h2 id="dh">Your place</h2><button type="button" id="close">Close</button></div>
+ <button id="gps" hidden>Find my place</button><p id="nogps" hidden>This web page is not allowed to read GPS. Search for your town here, or use the Android app, which finds it for you.</p>
+ <label for="q">Search any town in the world</label><input id="q" autocomplete="off" placeholder="Mumbai, Karachi, Nairobi">
+ <div id="cities"></div>
+ <details><summary>Town not listed?</summary><form id="own"><p class="w">Enter its coordinates.</p>
+ <div class="w"><label for="cn">Name</label><input id="cn" maxlength="40"></div>
+ <div><label for="la">Latitude</label><input id="la" inputmode="text" placeholder="19.08"></div><div><label for="lo">Longitude</label><input id="lo" inputmode="text" placeholder="72.88"></div>
+  <button type="submit" class="w">Use this place</button></form></details><p id="msg" role="alert"></p></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),DAY=864e5,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ORDER=['zohal','mushtari','mirrikh','shams','zohra','otarid','qamar'];   // Chaldean order
+const RULER=['shams','qamar','mirrikh','otarid','mushtari','zohra','zohal'];   // Sunday..Saturday
+const Q={E:'Excellent',G:'Good',N:'Normal',U:'Unfavourable'};
+const P={
+mushtari:{n:'Mushtari',e:'Jupiter',q:'E'},
+zohra:{n:'Zohra',e:'Venus',q:'E'},
+shams:{n:'Shams',e:'Sun',q:'G'},
+qamar:{n:'Qamar',e:'Moon',q:'G'},
+otarid:{n:'Otarid',e:'Mercury',q:'N'},
+zohal:{n:'Zohal',e:'Saturn',q:'U'},
+mirrikh:{n:'Mirrikh',e:'Mars',q:'U'}};
+const K='Asia/Kolkata',CITY=[['Mumbai',19.076,72.878,K],['Surat',21.17,72.831,K],['Ahmedabad',23.023,72.571,K],['Vadodara',22.307,73.181,K],['Rajkot',22.304,70.802,K],['Jamnagar',22.471,70.058,K],['Bhavnagar',21.764,72.152,K],['Dahod',22.836,74.256,K],['Godhra',22.778,73.614,K],['Indore',22.72,75.858,K],['Ujjain',23.179,75.785,K],['Bhopal',23.26,77.413,K],['Burhanpur',21.311,76.23,K],['Udaipur',24.585,73.713,K],['Jaipur',26.912,75.787,K],['Pune',18.52,73.857,K],['Nashik',19.998,73.79,K],['Nagpur',21.146,79.088,K],['Hyderabad',17.385,78.487,K],['Bengaluru',12.972,77.595,K],['Chennai',13.083,80.271,K],['Kolkata',22.573,88.364,K],['Delhi',28.614,77.209,K],['Karachi',24.861,67.01,'Asia/Karachi'],['Lahore',31.52,74.359,'Asia/Karachi'],['Colombo',6.927,79.861,'Asia/Colombo'],['Dhaka',23.811,90.413,'Asia/Dhaka'],['Dubai',25.205,55.271,'Asia/Dubai'],['Sharjah',25.346,55.421,'Asia/Dubai'],['Abu Dhabi',24.454,54.377,'Asia/Dubai'],['Muscat',23.588,58.383,'Asia/Muscat'],['Doha',25.285,51.531,'Asia/Qatar'],['Manama',26.229,50.586,'Asia/Bahrain'],['Kuwait City',29.376,47.977,'Asia/Kuwait'],['Riyadh',24.714,46.675,'Asia/Riyadh'],['Makkah',21.389,39.858,'Asia/Riyadh'],['Madinah',24.525,39.569,'Asia/Riyadh'],["Sana'a",15.369,44.191,'Asia/Aden'],['Karbala',32.616,44.025,'Asia/Baghdad'],['Najaf',32.026,44.346,'Asia/Baghdad'],['Cairo',30.044,31.236,'Africa/Cairo'],['Nairobi',-1.292,36.822,'Africa/Nairobi'],['Mombasa',-4.043,39.668,'Africa/Nairobi'],['Dar es Salaam',-6.792,39.208,'Africa/Dar_es_Salaam'],['Kampala',.348,32.582,'Africa/Kampala'],['Antananarivo',-18.879,47.508,'Indian/Antananarivo'],['London',51.507,-.128,'Europe/London'],['Leicester',52.637,-1.14,'Europe/London'],['Paris',48.857,2.352,'Europe/Paris'],['New York',40.713,-74.006,'America/New_York'],['Toronto',43.653,-79.383,'America/Toronto'],['Chicago',41.878,-87.63,'America/Chicago'],['Houston',29.76,-95.37,'America/Chicago'],['Dallas',32.777,-96.797,'America/Chicago'],['Los Angeles',34.052,-118.244,'America/Los_Angeles'],['San Jose',37.339,-121.895,'America/Los_Angeles'],['Singapore',1.352,103.82,'Asia/Singapore'],['Kuala Lumpur',3.139,101.687,'Asia/Kuala_Lumpur'],['Sydney',-33.869,151.209,'Australia/Sydney'],['Melbourne',-37.814,144.963,'Australia/Melbourne'],['Auckland',-36.849,174.763,'Pacific/Auckland']];
+const store={get(k){try{return JSON.parse(localStorage.getItem('chogadiya.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('chogadiya.'+k,JSON.stringify(v))}catch{}}};
+const myTz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',canon=z=>z==='Asia/Calcutta'?K:z;
+const tzOk=z=>{try{new Intl.DateTimeFormat('en',{timeZone:z});return true}catch{return false}};
+const okLoc=l=>Array.isArray(l)&&Math.abs(l[1])<=90&&Math.abs(l[2])<=180&&tzOk(l[3]);
+let loc=store.get('loc'),known=okLoc(loc);if(!known)loc=CITY.find(c=>c[3]===canon(myTz))||CITY[0];
+let mode=store.get('mode')||(known?'manual':'auto'),finding=false;   // auto: follow the phone. manual: the person chose a place
+let h24=store.get('h24')===true,date=null,cur=null,key='';
+
+// ---- calculation ----
+const parts=(t,z)=>{const o={};for(const p of new Intl.DateTimeFormat('en-GB',{timeZone:z,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(t))o[p.type]=+p.value;return o};
+const dayOf=(t,z)=>{const p=parts(t,z);return Date.UTC(p.year,p.month-1,p.day)};   // a civil date, held as its UTC midnight
+const R=Math.PI/180;
+function solar(t){                                   // NOAA: declination and equation of time (minutes)
+ const T=(t/DAY+2440587.5-2451545)/36525,L=(280.46646+T*(36000.76983+T*.0003032))%360,M=357.52911+T*(35999.05029-.0001537*T),e=.016708634-T*(.000042037+.0000001267*T);
+ const C=Math.sin(M*R)*(1.914602-T*(.004817+.000014*T))+Math.sin(2*M*R)*(.019993-.000101*T)+Math.sin(3*M*R)*.000289,O=125.04-1934.136*T;
+ const l=L+C-.00569-.00478*Math.sin(O*R),ob=23+(26+(21.448-T*(46.815+T*(.00059-T*.001813)))/60)/60+.00256*Math.cos(O*R),y=Math.tan(ob*R/2)**2;
+ return{d:Math.asin(Math.sin(ob*R)*Math.sin(l*R)),eq:4/R*(y*Math.sin(2*L*R)-2*e*Math.sin(M*R)+4*e*y*Math.sin(M*R)*Math.cos(2*L*R)-.5*y*y*Math.sin(4*L*R)-1.25*e*e*Math.sin(2*M*R))}}
+function sun(day,[,lat,lon,z]){                      // sunrise and sunset (ms), or null when the sun does not rise or set
+ let base=day+DAY/2-lon*4*6e4;base+=day-dayOf(base,z);
+ const at=s=>{let t=base;for(let i=0;i<4;i++){const{d,eq}=solar(t),c=(Math.sin(-.833*R)-Math.sin(lat*R)*Math.sin(d))/(Math.cos(lat*R)*Math.cos(d));if(!(Math.abs(c)<=1))return null;t=base-eq*6e4+s*Math.acos(c)/R*4*6e4}return t};
+ const r=at(-1),s=at(1);return r&&s?{r,s}:null}
+function build(day,l=loc){                           // the 24 gharis that begin at sunrise on this date
+ const a=sun(day,l),b=sun(day+DAY,l);if(!a||!b)return null;
+ const s0=ORDER.indexOf(RULER[new Date(day).getUTCDay()]),d=(a.s-a.r)/12,n=(b.r-a.s)/12;
+ return{day,rise:a.r,set:a.s,rise2:b.r,h:Array.from({length:24},(_,i)=>({p:ORDER[(s0+i)%7],i,day,t0:i<12?a.r+i*d:a.s+(i-12)*n,t1:i<12?a.r+(i+1)*d:a.s+(i-11)*n}))}}
+function live(t,l=loc){const d=dayOf(t,l[3]);for(const x of[d,d-DAY,d+DAY]){const b=build(x,l);if(b&&t>=b.rise&&t<b.rise2)return b}return null}
+self.chog={build,live,sun,CITY,P};
+
+// ---- display ----
+const tm=t=>new Intl.DateTimeFormat('en-GB',{timeZone:loc[3],hour:'numeric',minute:'2-digit',hourCycle:h24?'h23':'h12'}).format(Math.round(t/6e4)*6e4).replace(/^0:(?=.*[ap]m)/i,'12:').replace(/ ?([ap])m/i,(_,x)=>'\u00a0'+x.toLowerCase()+'m');
+const dt=(d,o={weekday:'short',day:'numeric',month:'short'})=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...o}).format(d);
+const dur=ms=>{const m=Math.max(1,Math.round(ms/6e4)),h=m/60|0;return(h?h+' hr ':'')+(m%60?m%60+' min':'')};
+const view=()=>date===null?live(Date.now()):build(date);
+
+function hero(){
+ if(!cur)return;const p=P[cur.p];$('hero').className=p.q;$('eff').textContent=Q[p.q]+' time';$('name').textContent=`${p.n} (${p.e})`;tick()}
+function tick(){if(cur)$('until').textContent=`Until ${tm(cur.t1)}, ${dur(cur.t1-Date.now()).trim()} left`}
+// The clock always shows the present time in the chosen place. The coloured band marks the present ghari from
+// start to end on the 12-hour face, so the hour hand moves along it.
+const SIZE={shams:1.42,zohal:1.75},img=(k,x,y,d)=>{const w=d*(SIZE[k]||1);return`<image href="/static/chogadiya/img/${k}.webp" x="${x-w/2}" y="${y-w/2}" width="${w}" height="${w}"/>`};
+const C=300,pt=(r,a)=>[C+r*Math.sin(a*R),C-r*Math.cos(a*R)].map(v=>v.toFixed(2)).join(' ');
+const arc=(r0,r1,a,b)=>{const f=b-a>180?1:0;return`M${pt(r1,a)}A${r1} ${r1} 0 ${f} 1 ${pt(r1,b)}L${pt(r0,b)}A${r0} ${r0} 0 ${f} 0 ${pt(r0,a)}Z`};
+const zoneMs=t=>{const p=parts(t,loc[3]);return(p.hour*60+p.minute)*6e4+(t%6e4)},H12=432e5;
+$('marks').innerHTML=Array.from({length:60},(_,i)=>`<path d="M${pt(258,i*6)}L${pt(i%5?248:236,i*6)}" stroke="#f4f6f3" stroke-width="${i%5?2.4:7}"/>`).join('');
+$('nums').innerHTML=Array.from({length:12},(_,i)=>{const[x,y]=pt(202,(i+1)*30).split(' ');return`<text x="${x}" y="${y}" fill="#fffdf2" stroke="#070b16" stroke-width="6" paint-order="stroke" font-size="54" text-anchor="middle" dominant-baseline="central">${i+1}</text>`}).join('');
+const HAND={h:'M-7 26L-8.5 -20L-11 -92L0 -152L11 -92L8.5 -20L7 26Q0 32 -7 26Z',m:'M-5 34L-6 -20L-7.5 -120L0 -181L7.5 -120L6 -20L5 34Q0 39 -5 34Z',s:'M-1.3 -183L1.3 -183L2 0L4.5 50Q0 58 -4.5 50L-2 0Z'};
+$('hands').innerHTML=`<defs><linearGradient id="st" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fdfefe"/><stop offset=".49" stop-color="#cfd6db"/><stop offset=".51" stop-color="#8a949c"/><stop offset="1" stop-color="#b9c2c9"/></linearGradient><radialGradient id="cap" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#7d878f"/></radialGradient></defs>
+<g transform="translate(305 310)" fill="#000" opacity=".42"><path id="sh" d="${HAND.h}"/><path id="sm" d="${HAND.m}"/><path id="ss" d="${HAND.s}"/></g>
+<g transform="translate(300 300)"><g id="hh"><path d="${HAND.h}" fill="url(#st)" stroke="#20282e" stroke-width="1.2"/><path d="M-4.5 -34L-6 -90L0 -128L6 -90L4.5 -34Z" fill="#f3ffe9" stroke="#59636a" stroke-width=".8"/></g>
+<g id="hm"><path d="${HAND.m}" fill="url(#st)" stroke="#20282e" stroke-width="1.2"/><path d="M-2.6 -40L-3.8 -118L0 -154L3.8 -118L2.6 -40Z" fill="#f3ffe9" stroke="#59636a" stroke-width=".7"/></g>
+<g id="hs"><path d="${HAND.s}" fill="#ff5a2b"/></g><circle r="12" fill="url(#cap)" stroke="#39424a"/><circle r="3.2" fill="#39424a"/></g>`;
+let base=null;
+function turn(){                                     // angles only grow, so that no hand swings backwards at 12
+ const now=Date.now(),z=zoneMs(now);if(!base||base.z!==loc[3]||Math.abs(((z-base.at-(now-base.t))%DAY+DAY)%DAY)>1500&&Math.abs(((z-base.at-(now-base.t))%DAY+DAY)%DAY-DAY)>1500)base={z:loc[3],t:now,at:z};
+ const v=base.at%H12+now-base.t,q=Math.floor(v/1e3),set=(a,b,d)=>{$(a).style.transform=$(b).style.transform=`rotate(${d}deg)`};
+ set('hs','ss',q*6);set('hm','sm',q/10);set('hh','sh',q/120)}
+function dial(){
+ if(!cur){$('ring').innerHTML=$('center').innerHTML='';$('dial').setAttribute('aria-label','Analog clock');return}
+ const a=zoneMs(cur.t0)/12e4,e=a+Math.min(359,(cur.t1-cur.t0)/12e4),p=P[cur.p];
+ $('ring').innerHTML=`<circle cx="300" cy="300" r="281" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="30"/><g class="${p.q}"><path d="${arc(266,296,a,e)}" fill="var(--q)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></g>`;
+ $('center').innerHTML=img(cur.p,300,300,cur.p==='zohal'?190:cur.p==='shams'?200:236);
+ $('dial').setAttribute('aria-label',`Analog clock, ${tm(Math.floor(Date.now()/6e4)*6e4)}. ${p.n}, ${Q[p.q]}, until ${tm(cur.t1)}.`)}
+function lists(){
+ const v=view(),day=v?v.day:date??dayOf(Date.now(),loc[3]);
+ $('date').value=new Date(day).toISOString().slice(0,10);
+ const row=g=>{const p=P[g.p],on=cur&&g.t0===cur.t0;return`<li class="${p.q}${on?' now':''}"><div${on?' aria-current="time"':''}><img src="/static/chogadiya/img/${g.p}.webp" alt="${p.e}"><span><b>${p.n}</b><em>${Q[p.q]}</em></span><time><small>Start</small>${tm(g.t0)}</time><time><small>End</small>${tm(g.t1)}</time></div></li>`};
+ $('day').innerHTML=v?v.h.slice(0,12).map(row).join(''):'';$('night').innerHTML=v?v.h.slice(12).map(row).join(''):'';
+ $('dinfo').textContent=v?`${dt(v.day)}, sunrise ${tm(v.rise)} to sunset ${tm(v.set)}`:'The sun does not rise or set here on this date, so there are no sa\'at.';
+ $('ninfo').textContent=v?`Sunset ${tm(v.set)} to sunrise ${tm(v.rise2)} on ${dt(v.day+DAY)}`:''}
+function all(){
+ const now=Date.now(),b=live(now);cur=b?b.h.find(g=>now>=g.t0&&now<g.t1):null;key=cur?cur.t0+'':'';
+ $('loc').textContent=loc[0];$('fmt').textContent=h24?'Use 12-hour time':'Use 24-hour time';
+ if(!cur){$('hero').className='N';$('eff').textContent='No sa\'at today';$('name').textContent='The sun does not rise or set here today.';$('until').textContent=''}
+ hero();dial();lists()}
+
+// ---- controls ----
+const VIEWS=['clock','saat'],route=()=>{const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'clock';document.querySelectorAll('[data-v]').forEach(x=>x.hidden=x.dataset.v!==v);document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));$('main').scrollTop=0;if(v==='saat')document.querySelector('li.now')?.scrollIntoView({block:'center'});return v};
+addEventListener('hashchange',route);route();
+self.goHome=()=>{if($('dlg').open){$('dlg').close();return true}if(route()!=='clock'){location.hash='clock';return true}return false};   // the Android back button
+const shown=()=>view()?.day??date??dayOf(Date.now(),loc[3]),go=d=>{date=d;all()};
+$('prev').onclick=()=>go(shown()-DAY);$('nxt').onclick=()=>go(shown()+DAY);$('today').onclick=()=>go(null);
+$('date').onchange=e=>{const d=Date.parse(e.target.value+'T00:00Z');if(!isNaN(d))go(d)};
+$('fmt').onclick=()=>{h24=!h24;store.set('h24',h24);all()};
+const use=(l,m='manual',from='')=>{store.set('from',from);loc=l;known=true;mode=m;store.set('loc',l);store.set('mode',m);date=null;finding=false;$('note').hidden=true;if($('dlg').open)$('dlg').close();all()};
+const say=t=>{$('note').textContent=t;$('note').hidden=!t};
+const fold=t=>t.normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').toLowerCase().replace(/([a-z])\1/g,'$1');   // Siddhpur = Sidhpur
+const land=(()=>{let d;try{d=new Intl.DisplayNames('en',{type:'region'})}catch{}return c=>{try{return d?d.of(c):c}catch{return c}}})();
+let towns=null;const list=()=>towns||(self.PLACES?towns=PLACES.split('\n').map(x=>{const p=x.split('|');return[p[0],p[2]/100,p[3]/100,p[1],fold(p[0])]}):[]);
+const zone=(a,o)=>{try{const z=canon(tzlookup(a,o));if(tzOk(z))return z}catch{}return canon(myTz)};
+const km=(a,o,c)=>111.2*Math.hypot(c[1]-a,(((c[2]-o+540)%360+360)%360-180)*Math.cos(a*R));
+function nameOf(a,o){                               // nearest known town, e.g. "Dahod" or "Near Dahod"
+ const best=L=>L.reduce((m,c)=>{const d=km(a,o,c);return d<m[0]?[d,c[0]]:m},[1e9,'']),x=best(CITY);if(x[0]<12)return x[1];
+ const y=best(list());return y[0]<8?y[1]:y[0]<80?'Near '+y[1]:'My location'}
+let hits=[];
+function cities(){
+ const q=fold($('q').value.trim());
+ if(q.length<2)hits=CITY.map(c=>({l:c,s:''}));
+ else{const c1=CITY.filter(c=>fold(c[0]).includes(q)).map(c=>({l:c,s:''})),A=[],B=[];
+  for(const t of list()){const i=t[4].indexOf(q);if(i<0||c1.some(c=>fold(c.l[0])===t[4]&&km(t[1],t[2],c.l)<60))continue;if(i===0){A.push(t);if(A.length>=40)break}else if(B.length<20)B.push(t)}
+  const T=[...A,...B].slice(0,40),n={};for(const t of T)n[t[0]+t[3]]=(n[t[0]+t[3]]||0)+1;
+  hits=[...c1,...T.map(t=>({l:[t[0],t[1],t[2],null],s:land(t[3])+(n[t[0]+t[3]]>1?` (${t[1].toFixed(1)}, ${t[2].toFixed(1)})`:'')}))]}
+ $('cities').innerHTML=hits.map((h,i)=>`<button type="button" data-c="${i}">${esc(h.l[0])} <small>${esc(h.s)}</small></button>`).join('')||'<p style="padding:12px">No town found. Try another spelling, or enter its coordinates below.</p>'}
+$('loc').onclick=()=>{$('q').value='';$('msg').textContent='';cities();$('dlg').showModal()};$('close').onclick=()=>$('dlg').close();
+$('q').oninput=cities;$('cities').onclick=e=>{const b=e.target.closest('[data-c]');if(b){const l=hits[b.dataset.c].l;use([l[0],l[1],l[2],l[3]||zone(l[1],l[2])])}};
+$('own').onsubmit=e=>{e.preventDefault();const a=$('la').value.trim(),o=$('lo').value.trim(),bad=!a||!o||!(Math.abs(+a)<=90)||!(Math.abs(+o)<=180);if(bad){$('msg').textContent='Enter a latitude from -90 to 90 and a longitude from -180 to 180.';return}use([$('cn').value.trim()||nameOf(+a,+o),+a,+o,zone(+a,+o)])};
+
+// ---- finding the place from the phone ----
+const native=self.ChogNative,policy=document.permissionsPolicy||document.featurePolicy;
+const canGps=!!native||(self.isSecureContext&&'geolocation'in navigator&&(policy?policy.allowsFeature('geolocation'):self===top));
+$('gps').hidden=!canGps;$('nogps').hidden=canGps;
+const guess=()=>known?`Showing ${loc[0]}.`:`Showing ${loc[0]}. Tap it to change.`;
+let rough=false;                                    // named before the town list had loaded
+function found(a,o){if(!finding)return;rough=!self.PLACES;use([nameOf(a,o),a,o,zone(a,o)],'auto','gps')}
+function lost(why){if(!finding)return;finding=false;why=why==='denied'?'Location is not allowed.':'Could not find your location.';$('msg').textContent=why;
+ net(true).then(ok=>{if(mode!=='auto')return;if(mode==='auto'&&!finding&&store.get('from')!=='gps'||!ok)say(ok?`${loc[0]} is approximate. Tap it to change.`:why+' '+guess());all()})}
+// On the website: the approximate place of the internet connection, shown until the device's own location arrives, or instead of it.
+const site=!native&&self===top&&/^https?:$/.test(location.protocol)&&!self.claude;
+let asking=null;
+function net(last){                                 // last: the device's location has failed
+ if(!site)return Promise.resolve(false);
+ asking??=fetch('/api/chogadiya/where',{cache:'no-store',signal:AbortSignal.timeout?.(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+ return asking.then(p=>{
+  if(!p||mode!=='auto'||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180)return false;
+  if(known&&store.get('from')==='gps'&&!(last&&km(p.lat,p.lon,loc)>150))return last;   // the device's last place is better, unless they have travelled
+  const f=finding,n=!$('note').hidden,d=$('dlg').open;if(d)return false;
+  use([p.city||nameOf(p.lat,p.lon),p.lat,p.lon,zone(p.lat,p.lon)],'auto','net');finding=f;$('note').hidden=!n;return true})}
+function locate(ask){
+ if(finding)return;if(!canGps){if(site){finding=true;lost('none')}return}finding=true;$('msg').textContent='Finding your place…';if(ask||!known)say('Finding your place…');
+ if(native)native.locate(!!ask);
+ else navigator.geolocation.getCurrentPosition(p=>found(p.coords.latitude,p.coords.longitude),e=>lost(e.code===1?'denied':'none'),{timeout:30000,maximumAge:6e5})}
+self.onNativeLoc=(a,o,err)=>err?lost(err):found(a,o);
+self.onNativeName=(n,a,o)=>{if(mode==='auto'&&n&&loc[1]===a&&loc[2]===o){rough=false;loc=[n,a,o,loc[3]];store.set('loc',loc);all()}};
+$('gps').onclick=()=>locate(true);
+let checked=0;function follow(){if(mode!=='auto'||Date.now()-checked<18e5)return;checked=Date.now();asking=null;if(store.get('from')!=='gps')net();const first=!store.get('asked');store.set('asked',true);locate(first)}
+addEventListener('load',()=>{if(rough&&mode==='auto'&&self.PLACES){rough=false;loc[0]=nameOf(loc[1],loc[2]);store.set('loc',loc);all()}});
+addEventListener('DOMContentLoaded',()=>{if(canGps||site)follow();else if(!known)say(`Not in ${loc[0]}? Tap the name to change it.`)});
+const F=['cn','la','lo'];
+self.claude?.hot?.snapshot?.(()=>({date,open:$('dlg').open,f:F.map(i=>$(i).value)}));
+const start=d=>{if(d&&typeof d==='object'){if(Number.isFinite(d.date))date=d.date;if(d.open){$('loc').onclick();F.forEach((i,n)=>{if(d.f?.[n])$(i).value=d.f[n]})}}all()};
+all();turn();$('clock').className=matchMedia('(prefers-reduced-motion:reduce)').matches?'':'tick';if(self.claude?.hot?.ready)self.claude.hot.ready(start);
+let min=0;const beat=()=>{const now=Date.now(),m=now/6e4|0;turn();if(!cur||now>=cur.t1||now<cur.t0){if(cur||m!==min)all()}else tick();min=m;setTimeout(beat,1005-Date.now()%1000)};beat();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){all();if(canGps||site)follow()}});
+}
+</script>
+<script src="/static/chogadiya/tz.js"></script><script src="/static/chogadiya/places.js" async></script></body></html>
