@@ -30,7 +30,7 @@ function use(data, mapId, mapRole) {
   if (isFlow() && map.root.ch.some(n => n.x === undefined)) { tidy(); layout(); }
   fit();
 }
-const address = () => history.replaceState(null, '', location.pathname + (id && !Store.isLocal(id) ? '?m=' + id + (embed ? '&embed=1' : '') : ''));
+const address = () => !Home.open && history.replaceState({ ed: 1 }, '', location.pathname + (id && !Store.isLocal(id) ? '?m=' + id + (embed ? '&embed=1' : '') : ''));
 const save = () => { if (canEdit()) { id = Store.save(id, map); Store.write('mm:last', id); state(); } };
 function change(f) {
   if (mode) return;
@@ -44,12 +44,21 @@ async function openMap(mapId, edit) {
   try { const got = await Store.open(mapId, edit); use(got.data, mapId, got.role); if (got.offline) say('No internet. This is the copy kept in this browser.'); return true; }
   catch (e) { say(e.message); return false; }
 }
-function begin(m) { use(m, null, 'owner'); save(); address(); }
+function begin(m) { enter(); use(m, null, 'owner'); save(); address(); }
+/* The front page and the editor share one page, so the phone's Back button goes from a map to the front page. */
+const enter = () => { if (Home.open) { history.pushState({ ed: 1 }, '', location.pathname); Home.hide(); } };
+function home() { stop(); if (mode) leave(); if (dlg.open) dlg.close(); if (!$('show').hidden) presentEnd(); Store.flush(); if (history.state?.ed) history.pushState(null, '', location.pathname); document.title = pageTitle; Home.show(sample(), !!id); }
+const pageTitle = document.title;
 
 const boxSize = i => { const e = els.get(i); return e ? [e.offsetWidth, e.offsetHeight] : [140, 44]; };
 /* Areas are backgrounds: the boxes are arranged, then each area is drawn again around the boxes it held. */
 function tidy() {
   const boxes = map.root.ch.filter(n => n.sh !== 'zone'), held = map.root.ch.filter(n => n.sh === 'zone').map(z => [z, boxes.filter(n => n.x !== undefined && Math.abs(n.x - z.x) < z.w / 2 && Math.abs(n.y - z.y) < z.h / 2)]);
+  if (held.length && !map.rel.length) {
+    // A board: line up the boxes inside each area and leave the areas where they are.
+    for (const [z, inside] of held) if (!z.rd) { let y = z.y - z.h / 2 + 62; for (const n of inside.sort((a, b) => a.y - b.y)) { const h = boxSize(n.id)[1]; n.x = z.x; n.y = Math.round(y + h / 2); y += h + 16; } z.h = Math.max(z.h, y - (z.y - z.h / 2) + 10); }
+    return;
+  }
   Flow.tidy({ ...map, root: { ...map.root, ch: boxes } }, boxSize);
   const edge = (list, k, side, s) => Math[s > 0 ? 'max' : 'min'](...list.map(n => n[k] + s * boxSize(n.id)[side] / 2)); let foot = boxes.length ? edge(boxes, 'y', 1, 1) + 40 : 0;
   for (const [z, inside] of held) {
@@ -59,9 +68,9 @@ function tidy() {
 }
 
 /* ---------- drawing ---------- */
-const sideOf = c => map.dir === 'right' ? 1 : map.dir === 'left' ? -1 : c.side || 1;
+const sideOf = c => Draw.sideOf(map, c);
 function show() {
-  view.className = `${map.theme}${joining ? ' join' : ''}${isFlow() ? ' flow' : ''}`; document.body.dataset.mode = mode;
+  view.className = `th ${map.theme}${joining ? ' join' : ''}${isFlow() ? ' flow' : ''}`; document.body.dataset.mode = mode;
   view.style.setProperty('--ar', MM.fonts[map.font][1]);
   let missing = 0; const live = new Set();
   walk(map.root, n => { if (MM.needSource.includes(n.k) && !n.src) missing++; });
@@ -78,8 +87,8 @@ function show() {
       world.append(e); els.set(n.id, e);
     }
     const [marks, pic, text, under, svg] = e.children, right = isRtl(n.t), need = MM.needSource.includes(n.k) && !n.src;
-    e.className = ['n', n.k, 'd' + Math.min(d, 2), n.sz && 'sz-' + n.sz, n.sh && 'sh-' + n.sh, n.id === sel && !mode && 'sel', n.done && 'done', shown && !shown.has(n.id) && 'hid', covered?.has(n.id) && 'cover'].filter(Boolean).join(' ');
-    const c = MM.colors[n.col] || ['', '', '']; e.style.background = c[0]; e.style.borderColor = c[1]; e.style.color = c[2];
+    e.className = ['n', n.k, 'd' + Math.min(d, 2), n.sz && 'sz-' + n.sz, n.sh && 'sh-' + n.sh, n.id === sel && !mode && 'sel', n.done && 'done', shown && !shown.has(n.id) && 'hid', covered?.has(n.id) && 'cover', n.rd && 'rd', n.chart && 'chart'].filter(Boolean).join(' ');
+    const c = MM.colors[n.col] || ['', '', '']; e.style.background = n.rd && c[0] ? c[0] + 'a0' : c[0]; e.style.borderColor = c[1]; e.style.color = c[2];
     for (const [k, v] of [['--main', tint], ['--deep', tint], ['--fill', c[0]], ['--rim', c[1]]]) v ? e.style.setProperty(k, v) : e.style.removeProperty(k);
     if (SHAPES[n.sh] && svg.firstChild.getAttribute('d') !== SHAPES[n.sh]) svg.firstChild.setAttribute('d', SHAPES[n.sh]);
     e.style.width = n.sh === 'zone' ? n.w + 'px' : ''; e.style.height = n.sh === 'zone' ? n.h + 'px' : '';
@@ -90,7 +99,7 @@ function show() {
       marks.dataset.k = key; marks.innerHTML = (n.ic || []).map(icon).join('') + (n.url ? `<a target="_blank" rel="noopener noreferrer" title="Open link">${icon('link')}</a>` : '');
       if (n.url) marks.lastChild.href = n.url;
     }
-    if (n.img) { if (pic.src !== n.img) { pic.onload = layout; pic.src = n.img; } } pic.hidden = !n.img;
+    const art = Draw.picture(n); if (art && pic.src !== art) { pic.onload = layout; pic.src = art; } pic.hidden = !art;
     under.className = 's' + (need ? ' need' : '');
     under.textContent = need ? `${MM.kinds[n.k][0]}, source needed` : [['topic', 'amal'].includes(n.k) ? '' : MM.kinds[n.k][0], srcShow(n.src), n.right && canEdit() && 'right answer', n.ok && 'checked', n.note && 'has a note'].filter(Boolean).join(' · ');
     under.hidden = !under.textContent;
@@ -107,12 +116,10 @@ function show() {
 function state() {
   $('b-undo').disabled = !undo.length || !canEdit(); $('b-redo').disabled = !redo.length || !canEdit();
   const s = Store.status(id);
-  $('state').textContent = role === 'viewer' ? 'View only' : s === 'none' ? 'Sample, saved once you change it' : s === 'saved' ? 'Saved' : navigator.onLine ? 'Saving' : 'Kept in this browser until you are online';
+  $('state').textContent = role === 'viewer' ? 'View only' : s === 'none' ? 'Not saved yet. It saves once you change it.' : s === 'saved' ? 'Saved' : navigator.onLine ? 'Saving' : 'Kept in this browser until you are online';
 }
 
-const tints = new Map(), TINTS = ['#b03a2e', '#c2650c', '#94700a', '#2e7d46', '#13766e', '#1d4d90', '#6b46a8', '#ad3570'];
-// Outlines in a 100 by 100 box, stretched to fit the words.
-const SHAPES = { diamond: 'M50 1L99 50L50 99L1 50Z', slant: 'M13 1H99L87 99H1Z', round: 'M50 1A49 49 0 1 1 49.9 1Z', page: 'M1 1H99V86Q75 74 50 87T1 90Z', store: 'M1 12Q50 -9 99 12V88Q50 109 1 88ZM1 12Q50 33 99 12' };
+const tints = new Map(), { TINTS, SHAPES, joinLine } = Draw;
 function flowLayout() {
   let paths = '';
   for (const n of map.root.ch) { const [w, h] = boxSize(n.id), x = (n.x ?? 0) - w / 2, y = (n.y ?? 0) - h / 2; pos.set(n.id, { x, y, w, h, s: 0 }); els.get(n.id).style.transform = `translate(${x}px, ${y}px)`; }
@@ -130,42 +137,16 @@ function arrowLabel(r, i, at) {
   const l = document.createElement('button'); l.className = 'rl' + (r.t ? '' : ' dot'); l.dir = 'auto'; l.textContent = r.t || '…'; l.setAttribute('aria-label', 'Connection: ' + (r.t || 'no label'));
   l.style.left = at[0] + 'px'; l.style.top = at[1] + 'px'; l.onclick = () => canEdit() && relation(i); world.append(l);
 }
-/* First branches along a line, each with its own branches hanging below it. */
-function timeline() {
-  const back = isRtl(map.root.t) ? -1 : 1, put = (n, x, y, w, h) => pos.set(n.id, { x: back > 0 ? x : -x - w, y, w, h, s: 0, tl: 1 }), [rw, rh] = boxSize(map.root.id); let x = rw / 2 + 56; put(map.root, -rw / 2, -rh / 2, rw, rh);
-  for (const c of map.root.ch) {
-    const [w, h] = boxSize(c.id); let wide = w, y = h / 2 + 34; put(c, x, -h / 2, w, h);
-    const hang = (n, inset) => { if (!closed(n)) for (const k of n.ch) { const [kw, kh] = boxSize(k.id); put(k, x + inset, y, kw, kh); wide = Math.max(wide, inset + kw); y += kh + (k.ch.length ? 34 : 12); hang(k, inset + 34); } }; hang(c, 34);
-    x += wide + 46;
-  }
-}
-
 function layout() {
   pos = new Map();
   world.querySelectorAll('.f, .rl').forEach(e => e.remove());
   if (isFlow()) return flowLayout();
-  const size = n => { const e = els.get(n.id); return [e.offsetWidth, e.offsetHeight]; }, kids = n => closed(n) ? [] : n.ch, spread = new Map();
-  const [rw, rh] = size(map.root), down = map.dir === 'down', gap = down ? 20 : 14, sum = list => list.reduce((s, c) => s + spread.get(c), 0) + Math.max(0, list.length - 1) * gap;
-  const measure = n => { kids(n).forEach(measure); spread.set(n, Math.max(size(n)[down ? 0 : 1], sum(kids(n)))); };
-  measure(map.root);
-  if (map.dir === 'timeline') timeline();
-  else if (down) {
-    const place = (n, cx, y) => {
-      const [w, h] = size(n), list = kids(n); pos.set(n.id, { x: cx - w / 2, y, w, h, s: 0 });
-      let x = cx - sum(list) / 2; if (document.dir !== 'rtl' && isRtl(map.root.t)) { x = cx + sum(list) / 2; for (const c of list) { place(c, x - spread.get(c) / 2, y + h + 56); x -= spread.get(c) + gap; } } else for (const c of list) { place(c, x + spread.get(c) / 2, y + h + 56); x += spread.get(c) + gap; }
-    };
-    place(map.root, 0, -rh / 2);
-  } else {
-    const stack = (list, x, cy, s) => { let y = cy - sum(list) / 2; for (const c of list) { place(c, x, y + spread.get(c) / 2, s); y += spread.get(c) + gap; } };
-    const place = (n, x, cy, s) => { const [w, h] = size(n); pos.set(n.id, { x: s > 0 ? x : x - w, y: cy - h / 2, w, h, s }); stack(kids(n), s > 0 ? x + w + 52 : x - w - 52, cy, s); };
-    pos.set(map.root.id, { x: -rw / 2, y: -rh / 2, w: rw, h: rh, s: 1 });
-    for (const s of [1, -1]) stack(kids(map.root).filter(c => sideOf(c) === s), s * (rw / 2 + 64), 0, s);
-  }
+  pos = Draw.tree(map, n => boxSize(n.id), closed);
   let paths = '';
   walk(map.root, n => {
     const a = pos.get(n.id); if (!a) return;
     els.get(n.id).style.transform = `translate(${a.x}px, ${a.y}px)`;
-    if (!closed(n)) n.ch.forEach((c, i) => { if (!shown || shown.has(c.id)) paths += `<path${c.id === latest ? ' class="new"' : ''}${tints.has(c.id) ? ` style="stroke:${tints.get(c.id)}"` : ''} d="${a.tl ? hanging(a, pos.get(c.id), n === map.root && (i ? pos.get(n.ch[i - 1].id) : a)) : branch(a, pos.get(c.id), n === map.root)}"/>`; });
+    if (!closed(n)) n.ch.forEach((c, i) => { if (!shown || shown.has(c.id)) paths += `<path${c.id === latest ? ' class="new"' : ''}${tints.has(c.id) ? ` style="stroke:${tints.get(c.id)}"` : ''} d="${Draw.branch(map, pos, n, i)}"/>`; });
     if (n === map.root || !n.ch.length || mode) return;
     const b = document.createElement('button'); let inside = -1; if (n.c) walk(n, () => inside++);
     b.className = 'f'; b.textContent = n.c ? inside : '–'; b.setAttribute('aria-label', n.c ? 'Open branch' : 'Close branch');
@@ -180,27 +161,6 @@ function layout() {
     arrowLabel(r, i, [(p[0] + 2 * c[0] + q[0]) / 4, (p[1] + 2 * c[1] + q[1]) / 4]);
   });
   $('links').innerHTML = paths;
-}
-function hanging(a, b, before) {
-  const back = b.x + b.w / 2 < 0 ? -1 : 1;
-  if (before) return back > 0 ? `M${before.x + before.w} 0H${b.x}` : `M${before.x} 0H${b.x + b.w}`;
-  const x = back > 0 ? a.x + 16 : a.x + a.w - 16; return `M${x} ${a.y + a.h}V${b.y + b.h / 2}H${back > 0 ? b.x : b.x + b.w}`;
-}
-function branch(a, b, root) {
-  let x1, y1, x2, y2;
-  if (!b.s) { x1 = a.x + a.w / 2; y1 = a.y + a.h; x2 = b.x + b.w / 2; y2 = b.y; const m = (y1 + y2) / 2; return map.line === 'straight' ? `M${x1} ${y1}L${x2} ${y2}` : map.line === 'elbow' ? `M${x1} ${y1}V${m}H${x2}V${y2}` : `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; }
-  x1 = b.s > 0 ? a.x + a.w : a.x; y1 = a.y + a.h / 2; x2 = b.s > 0 ? b.x : b.x + b.w; y2 = b.y + b.h / 2;
-  const m = (x1 + x2) / 2, from = root ? a.x + a.w / 2 : x1;
-  return map.line === 'straight' ? `M${from} ${y1}L${x2} ${y2}` : map.line === 'elbow' ? `M${from} ${y1}H${m}V${y2}H${x2}` : `M${from} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`;
-}
-/* A connection leaves each box on the side facing the other, and bows a little. */
-function joinLine(a, b) {
-  // Boxes stacked on each other are joined around their side, or the line would be hidden between them.
-  if (a.s && Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x)) { const s = a.s, out = r => [s > 0 ? r.x + r.w + 5 : r.x - 5, r.y + r.h * .8], p = out(a), q = out(b); return [p, q, [s > 0 ? Math.max(p[0], q[0]) + 90 : Math.min(p[0], q[0]) - 90, (p[1] + q[1]) / 2]]; }
-  const mid = r => [r.x + r.w / 2, r.y + r.h / 2], [ax, ay] = mid(a), [bx, by] = mid(b), dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
-  const c = [(ax + bx) / 2 - dy / len * Math.min(90, len / 4), (ay + by) / 2 + dx / len * Math.min(90, len / 4)];
-  const edge = (r, [cx, cy]) => { const X = c[0] - cx, Y = c[1] - cy, k = Math.min(X ? (r.w / 2 + 5) / Math.abs(X) : 9, Y ? (r.h / 2 + 5) / Math.abs(Y) : 9, 1); return [cx + X * k, cy + Y * k]; };
-  return [edge(a, [ax, ay]), edge(b, [bx, by]), c];
 }
 const bounds = () => {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const add = (x, y) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); };
@@ -264,8 +224,16 @@ function addBoxes(nodes, loose, label) {
   });
   reveal(sel);
 }
+/* The area a box sits on, or the chosen area itself. */
+const areaOf = n => n.sh === 'zone' ? n : map.root.ch.filter(z => z.sh === 'zone' && !z.rd && Math.abs(n.x - z.x) < z.w / 2 && Math.abs(n.y - z.y) < z.h / 2)[0];
 function step(kind, loose) {
-  stop(); const { n } = cur(), used = map.rel.filter(r => r.a === n.id).length;
+  stop(); const { n, p } = cur(), z = p && (loose || n.sh === 'zone' || !map.rel.length) && areaOf(n);
+  if (z) {
+    // On a board, a new box goes under the last one in the same area, which grows if needed.
+    const inside = map.root.ch.filter(o => o !== z && o.sh !== 'zone' && Math.abs(o.x - z.x) < z.w / 2 && Math.abs(o.y - z.y) < z.h / 2), top = z.y - z.h / 2, y = Math.max(top + 52, ...inside.map(o => o.y + boxSize(o.id)[1] / 2)) + 40, x = node('', 'topic', [], { ...MM.steps[kind], x: z.rd ? z.x : inside.at(-1)?.x ?? z.x, y });
+    change(() => { map.root.ch.push(x); sel = x.id; const more = y + 40 - top - z.h; if (more > 0) { for (const o of map.root.ch) if (o !== x && o.y > top + z.h) o.y += more; z.y += more / 2; z.h += more; } }); return edit(x.id, 1);
+  }
+  const used = map.rel.filter(r => r.a === n.id).length;
   addBoxes([node('', 'topic', [], { ...MM.steps[kind] })], loose, n.sh === 'diamond' ? ['Yes', 'No'][used] : ''); edit(sel, 1);
 }
 /* A new area goes behind the chosen box, ready to be stretched over its neighbours. */
@@ -294,7 +262,7 @@ const viewKey = () => MM.views[pref.view] ? pref.view : 'general', branches = ()
 function askView(then) {
   if (MM.views[pref.view]) return then();
   open(`<h2>Whose perspective?</h2><p>This sets the branches and the kitab suggestions. You can change it later in the menu.</p><div class="list">${Object.entries(MM.views).map(([k, v]) => `<button data-v="${k}"><b>${v.name}</b><small>${v.about}</small></button>`).join('')}</div>${row('Cancel')}`);
-  each('[data-v]', b => { pref.view = b.dataset.v; savePref(); dlg.close(); then(); });
+  each('[data-v]', b => { pref.view = b.dataset.v; savePref(); Home.fresh(); dlg.close(); then(); });
 }
 const deeniBranches = () => { stop(); askView(() => add(linesToNodes(branches()))); };
 const deeni = () => { const [html, wire] = tiles([['auto_stories', 'Insert an ayah', ayah], ['mosque', 'Add deeni branches', deeniBranches], ['translate', 'Write in Lisan al-Dawat', toLisan], ['tune', 'Change perspective and branches', deeniSettings]]); open(`<h2>Deeni tools</h2><p>Use these in any map or workflow. Hadith, saying and dua boxes are under Details.</p>${html}${row()}`); wire(); };
@@ -390,7 +358,7 @@ function dragBox(m, dx, dy) {
   view.addEventListener('scroll', () => { view.scrollTop = view.scrollLeft = 0; });
 }
 addEventListener('paste', async e => {
-  if (dlg.open || /INPUT|TEXTAREA/.test(e.target.tagName) || !canEdit()) return;
+  if (dlg.open || Home.open || /INPUT|TEXTAREA/.test(e.target.tagName) || !canEdit()) return;
   const pic = [...e.clipboardData.items].find(i => i.type.startsWith('image/'));
   if (pic) { e.preventDefault(); stop(); return picture(pic.getAsFile()); }
   if (!editing) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
@@ -398,7 +366,7 @@ addEventListener('paste', async e => {
 addEventListener('keydown', e => {
   if (!$('show').hidden) return showKey(e);
   if (mode && !dlg.open) return modeKey(e);
-  if (dlg.open) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), go = f => { e.preventDefault(); f(); };
+  if (dlg.open || Home.open) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), go = f => { e.preventDefault(); f(); };
   if (e.target.isContentEditable) { if (e.isComposing) return; if (e.key === 'Enter' && !e.shiftKey) go(stop); else if (e.key === 'Tab') go(child); else if (e.key === 'Escape') { e.target.textContent = edit.was; stop(); } return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (c) { const f = { z: () => e.shiftKey ? rewind(redo, undo) : rewind(undo, redo), y: () => rewind(redo, undo), f: search, c: copy, x: cut, v: null, d: duplicate, p: pdf }[k]; if (k === 'v' && Store.read('mm:clip', null)) return go(guard(paste)); if (k === 'c' && String(getSelection())) return; if (f) go(['f', 'p', 'c'].includes(k) ? f : guard(f)); return; }
@@ -415,7 +383,7 @@ const each = (q, f) => dlg.querySelectorAll(q).forEach(b => b.onclick = () => f(
 const row = (close = 'Close', main = '') => `<div class="row">${main}<button data-x>${close}</button></div>`;
 const pressed = (q, b) => dlg.querySelectorAll(q).forEach(x => x.setAttribute('aria-pressed', x === b));
 /* Keys go back to the map when a dialog closes, not to the button that opened it. */
-dlg.addEventListener('close', () => { if (!editing && $('show').hidden) view.focus({ preventScroll: true }); });
+dlg.addEventListener('close', () => { if (!editing && $('show').hidden && !Home.open) view.focus({ preventScroll: true }); });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 const tiles = list => { const t = `<div class="tiles">${list.map((x, i) => `<button data-i="${i}">${icon(x[0])}<span>${x[1]}</span></button>`).join('')}</div>`; return [t, () => each('.tiles [data-i]', b => { dlg.close(); list[b.dataset.i][2](); })]; };
 const options = (list, now) => Object.entries(list).map(([k, v]) => `<option value="${k}"${k === now ? ' selected' : ''}>${Array.isArray(v) ? v[0] : v.name || v}</option>`).join('');
@@ -457,6 +425,16 @@ async function picture(file) {
   } catch { say('That picture could not be opened. Try a JPG or PNG.'); }
 }
 $('pic').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) picture(f); };
+/* A chart is a box with numbers. They are typed as a list, which also keeps them readable without the picture. */
+function chartBox() {
+  stop(); const old = cur().n.chart && cur().p ? cur().n : null, now = old?.chart || { type: 'bar', rows: [['First', 40], ['Second', 25], ['Third', 15]] };
+  open(`<h2>${old ? 'Change the chart' : 'Add a chart'}</h2><label for="c-k">Kind</label><select id="c-k">${options({ bar: 'Bars, to compare amounts', line: 'Line, for change over time', pie: 'Pie, for parts of a whole' }, now.type)}</select>
+  <label for="c-r">Numbers, one per line</label><textarea id="c-r" dir="auto">${esc(now.rows.map(r => r.join(': ')).join('\n'))}</textarea><p id="c-v"></p>${row('Cancel', `<button class="p" id="c-go">${old ? 'Save' : 'Add chart'}</button>`)}`);
+  const read = () => $('c-r').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split('\n').map(l => l.trim().match(/^(.*?)[\s:=,\t]+(-?[\d,]*\.?\d+)\s*%?$/)).filter(Boolean).map(m => [m[1].slice(0, 40), +m[2].replace(/,/g, '')]).slice(0, 24);
+  const draw = () => { const rows = read(); $('c-go').disabled = !rows.length; $('c-v').innerHTML = rows.length ? `<img alt="Preview of the chart" src="${Draw.picture({ chart: { type: $('c-k').value, rows } })}">` : 'Write a name and a number on each line, such as Food: 40'; };
+  $('c-r').oninput = $('c-k').onchange = draw; draw();
+  $('c-go').onclick = () => { const chart = { type: $('c-k').value, rows: read() }; dlg.close(); if (old) return change(() => old.chart = chart); add([node('Chart', 'topic', [], { chart })]); edit(sel, 1); };
+}
 function relation(i) {
   const r = map.rel[i]; if (!r) return;
   open(`<h2>Connection</h2><label for="r-t">Words on the line, if any</label><input type="text" id="r-t" dir="auto" maxlength="80" value="${esc(r.t)}" placeholder="For example: leads to">${row('Cancel', '<button class="p" id="r-go">Save</button><button id="r-turn">Turn around</button><button id="r-del">Remove connection</button>')}`);
@@ -466,7 +444,7 @@ function relation(i) {
 }
 const tidyUp = () => { stop(); change(tidy); layout(); fit(); };
 function more() {
-  const { p, n } = cur(), [html, wire] = tiles([...(isFlow() ? [['schema', 'Tidy up', tidyUp], ['flag', 'Start or end box', () => step('start')]] : []), ['image', 'Picture', () => $('pic').click()], ['content_copy', 'Copy', copy], ['content_cut', 'Cut', cut], ['content_paste', 'Paste', paste], ['control_point_duplicate', 'Duplicate', duplicate], ...(isFlow() ? [] : [['arrow_upward', 'Move up', () => move(-1)], ['arrow_downward', 'Move down', () => move(1)]]), ...(p && n.ch.length ? [['unfold_less', n.c ? 'Open branch' : 'Close branch', () => fold(n)]] : [])]);
+  const { p, n } = cur(), [html, wire] = tiles([...(isFlow() ? [['schema', 'Tidy up', tidyUp], ['flag', 'Start or end box', () => step('start')]] : []), ['bar_chart', n.chart ? 'Change the chart' : 'Chart', chartBox], ['image', 'Picture', () => $('pic').click()], ['content_copy', 'Copy', copy], ['content_cut', 'Cut', cut], ['content_paste', 'Paste', paste], ['control_point_duplicate', 'Duplicate', duplicate], ...(isFlow() ? [] : [['arrow_upward', 'Move up', () => move(-1)], ['arrow_downward', 'Move down', () => move(1)]]), ...(p && n.ch.length ? [['unfold_less', n.c ? 'Open branch' : 'Close branch', () => fold(n)]] : [])]);
   open(`<h2>More for this branch</h2>${html}${row()}`); wire();
 }
 
@@ -491,23 +469,10 @@ async function ayah() {
 }
 
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-function mapsDialog() {
-  const pickTab = tab => { pref.tab = tab; savePref(); const list = MM.templates[tab]; $('m-n').innerHTML = `<div class="tiles">${list.map((t, i) => `<button data-t="${i}"><span><b>${t[0]}</b><br><small>${t[1]}</small></span></button>`).join('')}</div>`; pressed('[data-tab]', dlg.querySelector(`[data-tab="${tab}"]`)); each('[data-t]', b => fresh(list[b.dataset.t])); };
-  const fresh = ([name, , root, lines, arrowsList, dir]) => {
-    dlg.close(); if (arrowsList) return begin(stepsToFlow(name === 'Blank workflow' ? 'Untitled workflow' : name, lines, arrowsList));
-    const go = () => begin({ title: root === 'My topic' ? 'Untitled map' : name, root: node(root, 'topic', linesToNodes(lines ?? branches())), font: map.font, theme: map.theme, dir }); lines === null ? askView(go) : go();
-  };
-  open(`<h2>Make something new</h2><div class="pick">${Object.keys(MM.templates).map(t => `<button data-tab="${t}">${t}</button>`).join('')}</div><div id="m-n" style="margin-top:12px"></div><h2>My maps</h2><div class="list" id="m-l"></div>${row('Close', '<button id="m-dev">Open my maps on another device</button>')}`);
-  each('[data-tab]', b => pickTab(b.dataset.tab)); pickTab(MM.templates[pref.tab] ? pref.tab : 'Mind maps');
-  const draw = () => {
-    const box = $('m-l'); if (!box) return; const ids = Object.keys(Store.index).sort((a, b) => Store.index[b].at - Store.index[a].at);
-    box.innerHTML = ids.map(i => { const e = Store.index[i]; return `<div><button class="o" data-o="${esc(i)}"><b dir="auto">${esc(e.title)}</b><small>${i === id ? 'Open now. ' : ''}${e.role === 'viewer' ? 'Shared with you, view only. ' : e.role === 'editor' ? 'Shared with you, can edit. ' : e.shared ? 'Shared by link. ' : ''}${when(e.at)}${e.dirty ? ', not sent yet' : ''}</small></button><button data-c="${esc(i)}" aria-label="Copy map" title="Copy map">${icon('content_copy')}</button><button data-d="${esc(i)}" aria-label="${e.role === 'owner' ? 'Delete map' : 'Remove from list'}" title="${e.role === 'owner' ? 'Delete map' : 'Remove from list'}">${icon('delete')}</button></div>`; }).join('') || '<p>Maps you make or change are kept here.</p>';
-    each('#m-l [data-o]', b => { dlg.close(); openMap(b.dataset.o); });
-    each('#m-l [data-c]', async b => { try { const d = (await Store.open(b.dataset.c)).data; d.title = `${d.title} (copy)`; dlg.close(); begin(d); } catch (e) { say(e.message); } });
-    each('#m-l [data-d]', async b => { const i = b.dataset.d; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = Store.index[i].role === 'owner' ? 'Delete for good?' : 'Remove?'; return; } try { await Store.remove(i); } catch (e) { return say(e.message); } if (i === id) await openLast(); draw(); });
-  };
-  draw(); Store.list().then(draw, () => {});
-  $('m-dev').onclick = device;
+/* Opens a template. It is only saved once something is changed, so looking around leaves nothing behind. */
+function template(t) {
+  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); };
+  t.deeni ? askView(go) : go();
 }
 const linkBox = (i, url, label) => `<label for="${i}">${label}</label><div class="link"><input type="text" id="${i}" readonly value="${esc(url)}"><button data-copy="${i}">Copy</button></div>`;
 const wireCopy = () => each('[data-copy]', b => { const f = $(b.dataset.copy); f.select(); navigator.clipboard.writeText(f.value).then(() => say('Copied.'), () => { document.execCommand('copy'); say('Copied.'); }); });
@@ -559,7 +524,7 @@ function deeniSettings() {
 const KEYS = [['Tab', 'Add a branch or next step'], ['Enter', 'Add one beside it'], ['F2 or typing', 'Edit the words'], ['Shift + Enter', 'New line while editing'], ['Delete', 'Delete the branch'], ['Arrows', 'Move around the map'], ['Alt + Up or Down', 'Move the branch up or down'], ['Space', 'Close or open the branch'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + C, X, V, D', 'Copy, cut, paste, duplicate'], ['Ctrl + F', 'Find']];
 const help = () => { open(`<h2>Help</h2><p>Tap a branch to select it, tap twice to edit it. Drag it onto another branch to move it there. Drag the empty space to move the map, and pinch or scroll to zoom.</p><p>Your maps are saved to this site as you work. There is no login: this browser holds the key to them. To reach them from elsewhere, use <button id="k-dev" style="color:var(--pri);text-decoration:underline;padding:0;min-height:0">your private link</button>.</p><h2>Keyboard</h2><div class="list">${KEYS.map(k => `<div style="justify-content:space-between"><span>${k[1]}</span><kbd>${k[0]}</kbd></div>`).join('')}</div>${row()}`); $('k-dev').onclick = device; };
 function menu() {
-  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['folder_open', 'My maps', mapsDialog], ['help', 'Help and shortcuts', help]]);
+  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['home', 'My maps and templates', home], ['devices', 'My maps on another device', device], ['help', 'Help and shortcuts', help]]);
   open(`<h2>Menu</h2>${html}<p style="margin-top:16px"><a href="/">All Lisan al-Dawat tools</a></p>${row()}`); wire();
 }
 
@@ -594,10 +559,10 @@ async function png() {
   };
   const flat = []; walk(map.root, n => flat.push(n)); flat.sort((a, b) => (b.sh === 'zone') - (a.sh === 'zone'));
   // Areas go behind the arrows, everything else in front.
-  for (const n of flat) { if (n.sh === 'zone') { const p = pos.get(n.id), s = getComputedStyle(els.get(n.id)); if (!p) continue; g.globalAlpha = 1; g.fillStyle = s.backgroundColor; g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, 12); g.fill(); } }
+  for (const n of flat) { if (n.sh === 'zone') { const p = pos.get(n.id), s = getComputedStyle(els.get(n.id)); if (!p) continue; g.fillStyle = s.backgroundColor; g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, n.rd ? Math.min(p.w, p.h) / 2 : 12); g.fill(); } }
   lines();
   flat.forEach(n => {
-    const p = pos.get(n.id); if (!p) return; const e = els.get(n.id), s = getComputedStyle(e), box = e.getBoundingClientRect(), bw = parseFloat(s.borderBottomWidth), R = Math.min(parseFloat(s.borderTopLeftRadius) || 0, p.h / 2, p.w / 2);
+    const p = pos.get(n.id); if (!p) return; const e = els.get(n.id), s = getComputedStyle(e), box = e.getBoundingClientRect(), bw = parseFloat(s.borderBottomWidth), R = Math.min(n.rd ? 1e4 : parseFloat(s.borderTopLeftRadius) || 0, p.h / 2, p.w / 2);
     g.setLineDash([]); if (n.sh !== 'zone') { g.fillStyle = s.backgroundColor; g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, R); g.fill(); }
     if (SHAPES[n.sh]) { const o = getComputedStyle(e.querySelector('.sv path')), q = new Path2D(); q.addPath(new Path2D(SHAPES[n.sh]), new DOMMatrix([p.w / 100, 0, 0, p.h / 100, p.x, p.y])); g.fillStyle = o.fill; g.fill(q); g.strokeStyle = o.stroke; g.lineWidth = 1.8; g.stroke(q); }
     g.strokeStyle = s.borderBottomColor; g.setLineDash(s.borderBottomStyle === 'dashed' ? [5, 4] : []);
@@ -607,7 +572,7 @@ async function png() {
     if (n.k === 'amal') { const x = e.dir === 'rtl' ? p.x + p.w - 29 : p.x + 13; g.lineWidth = 2; g.strokeStyle = g.fillStyle = css.getPropertyValue('--acc'); g.strokeRect(x, p.y + 12, 15, 15); if (n.done) g.fillRect(x, p.y + 12, 15, 15); }
     const at = x => { const r = x.getBoundingClientRect(); return [p.x + (r.left - box.left) / vz, p.y + (r.top - box.top) / vz, r.width / vz, r.height / vz]; };
     e.querySelectorAll('.m .ms').forEach(x => { const [X, Y, w] = at(x); g.font = `${w}px "Material Symbols Outlined"`; g.fillStyle = getComputedStyle(x).color; g.direction = 'ltr'; g.textAlign = 'left'; const f = g.measureText(x.textContent); g.fillText(x.textContent, X, Y + w / 2 + (f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2); });
-    const pic = e.querySelector('.p'); if (n.img && pic.complete) g.drawImage(pic, ...at(pic)); words(e.querySelector('.t'), box, p); if (!e.querySelector('.s').hidden) words(e.querySelector('.s'), box, p);
+    const pic = e.querySelector('.p'); if (!pic.hidden && pic.complete) g.drawImage(pic, ...at(pic)); words(e.querySelector('.t'), box, p); if (!e.querySelector('.s').hidden) words(e.querySelector('.s'), box, p);
   });
   g.setLineDash([]); world.querySelectorAll('.rl').forEach(l => { if (l.textContent === '…') return; const s = getComputedStyle(l); g.font = `${s.fontSize} ${s.fontFamily}`; g.direction = isRtl(l.textContent) ? 'rtl' : 'ltr'; g.textAlign = 'center'; const x = parseFloat(l.style.left), y = parseFloat(l.style.top), w = l.offsetWidth, h = l.offsetHeight; g.fillStyle = s.backgroundColor; g.strokeStyle = s.borderColor; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 13); g.fill(); g.stroke(); g.fillStyle = s.color; g.fillText(l.textContent, x, y + 4, w - 12); });
   return new Promise(r => cv.toBlob(r, 'image/png'));
@@ -620,11 +585,11 @@ const curtain = (keys, full) => { showKey = keys; $('show').hidden = false; $('s
 const flowOrder = () => { const by = new Map(map.root.ch.map(n => [n.id, n])); return Flow.read(map).order.map(i => by.get(i)).filter(n => n.sh !== 'zone'); };
 function present() {
   slides = []; if (isFlow()) flowOrder().forEach(n => slides.push({ n, path: [], next: map.rel.filter(r => r.a === n.id).map(r => ({ ...find(r.b).n, t: (r.t ? r.t + ': ' : 'Next: ') + find(r.b).n.t })) }));
-  else (function f(n, path) { if (n === map.root || n.ch.length || n.note || n.img) slides.push({ n, path }); n.ch.forEach(c => f(c, [...path, n])); })(map.root, []); at = 0; if (!slides.length) return; curtain(slideKey, true); slide();
+  else (function f(n, path) { if (n === map.root || n.ch.length || n.note || Draw.picture(n)) slides.push({ n, path }); n.ch.forEach(c => f(c, [...path, n])); })(map.root, []); at = 0; if (!slides.length) return; curtain(slideKey, true); slide();
 }
 function slide() {
   const { n, path, next } = slides[at], line = c => `<li dir="auto" class="${c.k === 'ayah' ? 'q' : ''}">${esc(c.t)}${c.src ? `<small dir="auto">${esc(srcShow(c.src))}</small>` : ''}</li>`, long = n.k === 'ayah' || n.t.length > 160;
-  $('show').innerHTML = `<div class="in"><div><div class="path" dir="auto">${path.map(p => esc(p.t.split('\n')[0].slice(0, 60))).join(' / ')}</div>${long ? `<ul>${line(n)}</ul>` : `<h1 dir="auto">${esc(n.t)}</h1>`}${n.img ? `<img alt="" src="${n.img}">` : ''}${n.src && !long ? `<small dir="auto">${esc(srcShow(n.src))}</small>` : ''}${n.note ? `<p dir="auto" style="white-space:pre-wrap;font-size:20px">${esc(n.note)}</p>` : ''}<ul>${(next || n.ch).map(line).join('')}</ul></div></div><nav><button id="p-b" ${at ? '' : 'disabled'}>Back</button><span>${at + 1} of ${slides.length}</span><button id="p-x">Finish</button><button id="p-n" ${at < slides.length - 1 ? '' : 'disabled'}>Next</button></nav>`;
+  $('show').innerHTML = `<div class="in"><div><div class="path" dir="auto">${path.map(p => esc(p.t.split('\n')[0].slice(0, 60))).join(' / ')}</div>${long ? `<ul>${line(n)}</ul>` : `<h1 dir="auto">${esc(n.t)}</h1>`}${Draw.picture(n) ? `<img alt="" src="${Draw.picture(n)}">` : ''}${n.src && !long ? `<small dir="auto">${esc(srcShow(n.src))}</small>` : ''}${n.note ? `<p dir="auto" style="white-space:pre-wrap;font-size:20px">${esc(n.note)}</p>` : ''}<ul>${(next || n.ch).map(line).join('')}</ul></div></div><nav><button id="p-b" ${at ? '' : 'disabled'}>Back</button><span>${at + 1} of ${slides.length}</span><button id="p-x">Finish</button><button id="p-n" ${at < slides.length - 1 ? '' : 'disabled'}>Next</button></nav>`;
   $('p-b').onclick = () => turn(-1); $('p-n').onclick = () => turn(1); $('p-x').onclick = presentEnd;
 }
 const turn = by => { if (slides[at + by]) { at += by; slide(); } };
@@ -665,7 +630,7 @@ async function scene() {
   shown = new Set(list.slice(0, p.at + 1).map(x => x.id)); if (isFlow()) map.root.ch.forEach(x => { if (x.sh === 'zone') shown.add(x.id); }); latest = n?.id || '';
   show(); world.classList.add('glide'); if (end) fit(true); else focusOn(n);
   $('y-p').innerHTML = icon(p.run ? 'pause' : 'play_arrow'); $('y-l').setAttribute('aria-pressed', !!p.loop);
-  if (p.run) p.timer = setTimeout(() => { p.at++; scene(); }, (end ? 6000 : 1500 + Math.min(12000, n.t.length * 45) + (n.img ? 1500 : 0)) * +(pref.pace || 1));
+  if (p.run) p.timer = setTimeout(() => { p.at++; scene(); }, (end ? 6000 : 1500 + Math.min(12000, n.t.length * 45) + (Draw.picture(n) ? 2500 : 0)) * +(pref.pace || 1));
 }
 /* Before each repeat, a shared or saved map is read again, so a screen shows new notices by itself. */
 async function renew(p) {
@@ -687,7 +652,7 @@ function leave() {
 function modeKey(e) { awake(); if (e.key === 'Escape') leave(); else if (mode === 'play') { if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('y-p').click(); } else if (e.key === 'ArrowRight') $('y-n').click(); else if (e.key === 'ArrowLeft') $('y-b').click(); } }
 
 /* ---------- buttons, saving, start ---------- */
-$('b-maps').onclick = mapsDialog; $('b-find').onclick = search; $('b-share').onclick = share; $('b-menu').onclick = menu;
+$('b-maps').onclick = home; $('h-dev').onclick = device; $('h-imp').onclick = importView; $('b-find').onclick = search; $('b-share').onclick = share; $('b-menu').onclick = menu;
 $('b-undo').onclick = () => rewind(undo, redo); $('b-redo').onclick = () => rewind(redo, undo);
 $('z-in').onclick = () => zoom(1.25); $('z-out').onclick = () => zoom(.8); $('z-fit').onclick = () => fit(true);
 $('title').onchange = e => change(() => map.title = e.target.value.trim() || 'Untitled map');
@@ -709,17 +674,13 @@ document.addEventListener('visibilitychange', async () => {
   if (mode || !id || Store.isLocal(id) || Store.index[id]?.dirty || Date.now() - looked < 5000) return; looked = Date.now(); const was = id, rev = Store.index[id]?.rev;
   try { const got = await Store.open(id); if (was === id && !editing && !mode && !Store.index[id].dirty && got.rev !== rev) { const keep = [vx, vy, vz], s = sel; use(got.data, id, got.role); sel = find(s) ? s : map.root.id; [vx, vy, vz] = keep; camera(); show(); } } catch {}
 });
-async function openLast() {
-  const ids = Object.keys(Store.index).sort((a, b) => Store.index[b].at - Store.index[a].at), last = Store.read('mm:last', '');
-  for (const i of [last, ...ids]) if (Store.index[i] && await openMap(i)) return; use(sample(), null, 'owner');
-}
 const sample = () => ({ title: 'Sample map', theme: 'colorful', root: node('Your ideas\non one page', 'topic', [
   node('Mind maps', 'topic', [node('Break a subject into branches'), node('Add colours, icons and pictures'), node('Join two ideas with a line')], { side: 1, ic: ['lightbulb'] }),
   node('Workflows', 'topic', [node('Steps, decisions and arrows'), node('Move the boxes anywhere')], { side: 1, ic: ['flag'] }),
   node('Displays', 'topic', [node('Play a map on a screen or TV'), node('It repeats and shows your latest changes')], { side: 1, ic: ['groups'] }),
   node('Learning', 'topic', [node('Flashcards and quizzes from any map'), node('Cover the boxes and test yourself')], { side: -1, ic: ['school'] }),
   node('Deeni tools', 'topic', [node('Insert exact ayat'), node('Keep the source with every quote')], { side: -1, ic: ['mosque'] }),
-  node('Try it now', 'amal', [node('Tap My maps to make your own', 'amal'), node('Share it with a link', 'amal')], { side: -1 })]) });
+  node('Try it now', 'amal', [node('Change any words here', 'amal'), node('Share it with a link', 'amal')], { side: -1 })]) });
 const ask = new URLSearchParams(location.search), hash = location.hash.slice(1), embed = ask.has('embed');
 new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w !== view.seen) { view.seen = w; if (mode === 'play') scene(); else fit(); } }).observe(view);
 (async () => {
@@ -727,12 +688,18 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
   // Secret parts leave the address bar at once, so copying the address never gives them away.
   if (hash) history.replaceState(null, '', location.pathname + location.search);
   document.body.classList.toggle('embed', embed);
-  use(sample(), null, 'owner');
-  if (wanted) { if (!await openMap(wanted, edit)) $('state').textContent = 'That map could not be opened'; } else await openLast();
+  Object.assign(Home.on, {
+    say, branches, make: template, gone: i => { if (i === id) { id = null; use(sample(), null, 'owner'); } },
+    async open(i) { enter(); if (!await openMap(i)) home(); },
+    async copy(i) { try { const d = (await Store.open(i)).data; d.title = `${d.title} (copy)`.slice(0, 120); begin(d); } catch (e) { say(e.message); } },
+  });
+  const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
+  addEventListener('popstate', async () => { const m = new URLSearchParams(location.search).get('m'); if (dlg.open) dlg.close(); if (m && history.state?.ed) { Home.hide(); if (m !== id) await openMap(m); else show(); } else home(); });
+  await start(); 
   if (wanted && id === wanted) { if (ask.has('play')) play(true); else if (ask.has('learn')) learn(); }
   if (me && me !== Store.keys()[0]) {
     open(`<h2>Bring your maps to this device?</h2><p>Only continue if this is your own private link. Maps you make here will be saved with it. Maps already in this browser stay.</p>${row('Not now', '<button class="p" id="me-go">Bring my maps</button>')}`);
-    $('me-go').onclick = async () => { Store.addKey(me); try { await Store.list(); } catch (e) { say(e.message); } mapsDialog(); };
+    $('me-go').onclick = async () => { Store.addKey(me); try { await Store.list(); } catch (e) { say(e.message); } dlg.close(); home(); };
   }
   Store.flush(); document.fonts.ready.then(() => { layout(); if (mode === 'play') scene(); else fit(); });
 })();

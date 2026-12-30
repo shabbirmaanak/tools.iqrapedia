@@ -2,7 +2,7 @@
    Nothing is invented: every question and answer is text from the map. */
 const Learn = (() => {
   const shuffle = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-  const show = n => ({ t: n.t, src: n.src, k: n.k, img: n.img });
+  const show = n => ({ t: n.t, src: n.src, k: n.k, img: Draw.picture(n) });
   // Ayat and narrations are never offered as a wrong answer to something.
   const quotable = n => !MM.needSource.includes(n.k) && !n.lock;
   const hasRight = n => n.k === 'question' && n.ch.some(c => c.right);
@@ -15,7 +15,7 @@ const Learn = (() => {
       return list;
     }
     walk(map.root, (n, p) => {
-      const back = (hasRight(n) ? n.ch.filter(c => c.right) : n.ch).filter(c => c.t || c.img);
+      const back = (hasRight(n) ? n.ch.filter(c => c.right) : n.ch).filter(c => c.t || Draw.picture(c));
       if (n.t && (back.length || n.note)) list.push({ hint: p ? p.t.split('\n')[0] : '', front: show(n), back: back.map(show), note: n.note });
     });
     return list;

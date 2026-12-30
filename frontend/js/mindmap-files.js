@@ -8,6 +8,7 @@ const Files = (() => {
       const text = n.t.replace(/\n/g, ' '), kind = n.k === 'topic' ? '' : `[${MM.kinds[n.k][0]}] `, pad = '  '.repeat(Math.max(0, d - 1));
       s += d ? `${pad}- ${kind}${text}${n.src ? ` (${n.src})` : ''}${n.url ? ` ${n.url}` : ''}\n` : `# ${text}\n\n`;
       if (map.type === 'flow') map.rel.filter(r => r.a === n.id).forEach(r => { const to = map.root.ch.find(x => x.id === r.b); if (to) s += `${pad}  > Next${r.t ? ` (${r.t})` : ''}: ${to.t.replace(/\n/g, ' ')}\n`; });
+      if (n.chart) s += n.chart.rows.map(x => `${pad}  - ${x[0]}: ${x[1]}\n`).join('');
       if (n.note) s += `${pad}  > ${n.note.replace(/\n/g, ' ')}\n`;
     });
     return s;

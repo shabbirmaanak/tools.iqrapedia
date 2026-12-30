@@ -22,40 +22,6 @@ const MM = {
     },
   },
 
-  /* Starting points, by tab. Mind map: [name, description, root text, branches as "Kind: text"], where null
-     means the Deeni view branches and two spaces make a sub-branch. Workflow: [name, description, null, boxes, arrows],
-     a box being [shape, text] and an arrow [from, to, label]. */
-  templates: {
-    'Mind maps': [
-      ['Blank map', 'Start from one idea', 'My topic', ''],
-      ['Project plan', 'Aim, people, tasks and dates', 'Project', 'Aim\nPeople\nTask: Things to do\nDates\nBudget\nRisks\nQuestion: Still to decide'],
-      ['Meeting notes', 'Points, decisions and who does what', 'Meeting', 'Date and people\nPoints discussed\nDecisions\nTask: Who does what\nQuestion: For next time'],
-      ['Organisation chart', 'Who leads what', 'Head', 'First team\n  Person\n  Person\nSecond team\n  Person\n  Person', 0, 'down'],
-      ['Timeline', 'Events in order, left to right', 'Timeline', 'First date\n  What happened\nSecond date\n  What happened\nThird date\n  What happened', 0, 'timeline'],
-      ['Plan an event', 'Programme, khidmat and tasks', 'Event', 'Date and place\nPeople\nProgramme\nTask: Things to do\nBudget\nQuestion: Still to decide'],
-    ],
-    Workflows: [
-      ['Blank workflow', 'Start with one step', null, [['start', 'Start']], []],
-      ['Approval', 'Ask, check, approve or send back', null, [['start', 'Request comes in'], ['step', 'Check the details'], ['decision', 'Approved?'], ['step', 'Do the work'], ['step', 'Ask for changes'], ['start', 'Finished']], [[0, 1], [1, 2], [2, 3, 'Yes'], [2, 4, 'No'], [4, 1], [3, 5]]],
-      ['How to do something', 'Steps for a guide or training', null, [['start', 'Before you begin'], ['step', 'First step'], ['step', 'Second step'], ['decision', 'Did it work?'], ['start', 'Done'], ['step', 'What to try']], [[0, 1], [1, 2], [2, 3], [3, 4, 'Yes'], [3, 5, 'No'], [5, 2]]],
-    ],
-    Displays: [
-      ['Notice board', 'Announcements that play on a screen', 'Notices', 'This week\n  First notice\n  Second notice\nComing up\n  Date and event\nReminders\n  Write a reminder'],
-      ['Programme of the day', 'What happens and when', 'Today', 'Morning\n  Time and item\nAfternoon\n  Time and item\nEvening\n  Time and item'],
-    ],
-    Learning: [
-      ['Quiz', 'Your own questions and answers', 'Quiz', 'Question: How many days are in a leap year?\n  365\n  * 366\n  367\nQuestion: Write your question here\n  * The right answer\n  A wrong answer\n  Another wrong answer'],
-      ['Study notes', 'Turns into flashcards and a quiz', 'Subject', 'First part\n  Point to remember\n  Another point\nSecond part\n  Point to remember\n  Another point\nWord meaning: Words to learn\nQuestion: What should I ask?'],
-      ['Lesson plan', 'Prepare a class', 'Lesson', 'Aim\nHow to begin\nExplain\nActivity\nQuestion: What should I ask the students?\nTask: Homework'],
-      ['Word and its root', 'One Arabic word, its root and forms', 'Word', 'Root letters\nMeanings\nRelated words\nWhere it comes in the Quran\nUse in a sentence'],
-    ],
-    Deeni: [
-      ['Topic with deeni view', 'Quran, narrations, meaning and adab around any subject', 'My topic', null],
-      ['Surah study', 'Themes, key ayat, words and lessons', 'Surah name', 'When and why it was revealed\nMain themes\nKey ayat\nWord meaning: Words to learn\nLessons\nTask: What I will act on\nQuestion: What should I ask?'],
-      ['Majlis or waaz notes', 'Capture a bayan, tidy it afterwards', 'Majlis title', 'Date and place\nMain subject\nAyat recited\nNarrations and sayings\nEvents and stories\nPoints to remember\nTask: What I will act on'],
-      ['Person or event in tarikh', 'A life or an event, with sources', 'Name', 'Birth and family\nTeachers\nMain events\nWritings\nSayings\nLessons\nSources'],
-    ],
-  },
   // How each kind of workflow box starts out. The person can restyle any of them.
   steps: { start: { sh: 'pill', col: 'dark' }, step: {}, decision: { sh: 'diamond', col: 'gold' } },
 
@@ -85,7 +51,7 @@ const linesToNodes = s => {
   for (const line of s.split('\n')) {
     if (!line.trim()) continue;
     const depth = line.match(/^\s*/)[0].length, right = /^\s*\* /.test(line), l = line.trim().replace(/^\* /, ''), m = l.match(/^([^:]+):\s*(.+)$/), k = m && kindNamed(m[1]);
-    const n = k ? node(m[2], k) : node(l); if (right) n.right = 1;
+    const n = k ? node(m[2], k) : node(l), ic = n.t.match(/\s*\{(\w+)\}$/); if (ic && MM.icons.includes(ic[1])) { n.t = n.t.slice(0, ic.index); n.ic = [ic[1]]; } if (right) n.right = 1;
     while (stack.length && stack.at(-1).depth >= depth) stack.pop();
     (stack.length ? stack.at(-1).n.ch : top).push(n); stack.push({ depth, n });
   }
@@ -109,7 +75,8 @@ function cleanMap(m) {
     for (const [key, max] of [['src', 500], ['note', 20000]]) if (n[key]) out[key] = String(n[key]).slice(0, max);
     for (const key of ['ok', 'done', 'c', 'lock', 'right']) if (n[key]) out[key] = 1;
     if (Number.isFinite(n.x) && Number.isFinite(n.y)) { out.x = Math.max(-1e5, Math.min(1e5, n.x)); out.y = Math.max(-1e5, Math.min(1e5, n.y)); }
-    if (n.sh === 'zone') { out.w = Math.max(120, Math.min(6000, +n.w || 360)); out.h = Math.max(80, Math.min(6000, +n.h || 260)); }
+    if (n.sh === 'zone') { out.w = Math.max(120, Math.min(6000, +n.w || 360)); out.h = Math.max(80, Math.min(6000, +n.h || 260)); if (n.rd) out.rd = 1; }
+    if (n.chart && Array.isArray(n.chart.rows)) { const rows = n.chart.rows.filter(x => Array.isArray(x) && Number.isFinite(x[1])).slice(0, 24).map(x => [String(x[0]).slice(0, 40), x[1]]); if (rows.length) out.chart = { type: oneOf(n.chart.type, { bar: 1, line: 1, pie: 1 }, 'bar'), rows }; }
     if (n.side) out.side = n.side < 0 ? -1 : 1;
     if (n.col && Object.hasOwn(MM.colors, n.col)) out.col = n.col;
     if (n.sz && Object.hasOwn(MM.sizes, n.sz)) out.sz = n.sz;
