@@ -548,6 +548,36 @@ async def phonetic_convert(req: PhoneticConvertRequest, request: Request):
     return JSONResponse(content={"success": True, "html": result["html"], "plainText": result["plainText"]})
 
 
+class PhoneticConvertWordsRequest(BaseModel):
+    words: List[str]
+    direction: Optional[str] = "forward"
+
+
+@app.post("/api/phonetic/convert-words")
+async def phonetic_convert_words(req: PhoneticConvertWordsRequest, request: Request):
+    """Word-by-word live conversion: given the handful of words the person has
+    just finished typing (space or punctuation after them), returns only
+    their converted HTML spans - the same markup /convert produces per token -
+    so the Phonetic Typing page can render each word as soon as it's done
+    instead of resending and reprocessing the whole phrase on every
+    keystroke. Pairs with a client-side cache, so a request is only made for
+    words not already converted this session."""
+    if len(req.words) > 200:
+        raise HTTPException(status_code=400, detail="Too many words in one request.")
+    if sum(len(w) for w in req.words) > 2000:
+        raise HTTPException(status_code=400, detail="Words are too long.")
+    results: Dict[str, str] = {}
+    for w in req.words:
+        if not w or w in results:
+            continue
+        results[w] = phonetic_engine.convert_word(w, req.direction or "forward")
+    db.log_usage(
+        "phonetic", bytes_in=sum(len(w.encode("utf-8")) for w in req.words), units=len(results), unit_label="words",
+        user_hash=_user_hash(request), is_admin=_is_admin_device(request), **_geo_kwargs(request),
+    )
+    return JSONResponse(content={"success": True, "results": results})
+
+
 @app.get("/api/admin/suggestions")
 async def admin_list_suggestions(status: Optional[str] = None, x_admin_token: Optional[str] = Header(default=None)):
     require_admin(x_admin_token)
