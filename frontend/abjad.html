@@ -8,6 +8,12 @@
     <meta name="claude:search" content="An Arabic abjad (adad, hisab al-jummal) calculator: type or paste Arabic text and see the numerical value of its letters as you type. Shows a letter-by-letter breakdown per word, Mashriqi and Maghribi orders, optional rules for hamza, ta marbuta, alif maqsura, madd and shadda, letter statistics, a tarikh (chronogram) maker that shows the gap to a target year and suggests letters or words to close it, a share image of the result with a link that reopens it, a built-in Arabic grammar and spelling check for tarikh phrases, a number-to-letters tool, a value chart and saved history.">
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="/static/img/logo.png">
+    <!-- Installable offline app -->
+    <link rel="manifest" href="/static/abjad-manifest.webmanifest">
+    <meta name="theme-color" content="#1D4D90">
+    <link rel="apple-touch-icon" href="/static/img/abjad-icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Abjad">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
@@ -169,6 +175,11 @@ globalThis.tailwind.config = {
         .rg-word { background: var(--abjad-surface-2); border-radius: 6px; padding: 4px 10px; font-size: 16px; display: inline-flex; align-items: center; gap: 6px; }
         .rg-word b { font-size: 13px; color: var(--abjad-mute); font-variant-numeric: tabular-nums; direction: ltr; }
         .rg-total { font-size: 13px; color: var(--abjad-mute); direction: ltr; text-align: right; }
+        #bkMobile { display: none; }
+        @media (pointer: coarse) {
+            #bkDesktop { display: none; }
+            #bkMobile { display: flex; }
+        }
 
         .chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px,1fr)); gap: 8px; direction: rtl; }
         .ch { border: 1px solid var(--abjad-line); border-radius: 8px; text-align: center; padding: 4px 0 6px; background: var(--abjad-card); }
@@ -349,6 +360,30 @@ globalThis.tailwind.config = {
                     <div class="tkn" id="tkNums"></div>
                 </div>
             </div>
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm" id="hijriWidget">
+                <h3 class="font-headline text-title-md text-light-on-surface flex items-center gap-gutter-xs">Hijri <span aria-hidden="true">&#8646;</span> Gregorian <span class="ar text-light-on-surface-variant font-normal" lang="ar" style="font-size:.85em">هجري وميلادي</span></h3>
+                <div class="row items-end flex-wrap gap-gutter-sm">
+                    <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Day
+                        <input type="number" id="hjD" min="1" max="30" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg w-20">
+                    </label>
+                    <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Month
+                        <select id="hjM" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg"></select>
+                    </label>
+                    <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Year (AH)
+                        <input type="number" id="hjY" min="1" max="2000" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg w-24">
+                    </label>
+                    <span class="font-body text-label-lg text-light-on-surface-variant pb-gutter-xs">=</span>
+                    <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Gregorian date
+                        <input type="date" id="hjG" class="rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-label-lg">
+                    </label>
+                    <button class="btn" id="hjToday">Today</button>
+                </div>
+                <p class="font-body text-body-md text-light-on-surface" id="hjOut" aria-live="polite"></p>
+                <div class="row items-center flex-wrap gap-gutter-sm">
+                    <button class="btn" id="hjUseYear">Use this Hijri year as the tarikh target</button>
+                </div>
+                <p class="font-body text-label-sm text-light-on-surface-variant">Uses a fixed arithmetic (tabular) Hijri calendar, the same kind many printed calendars use - not based on moon sighting. A locally-announced calendar can land a day or two earlier or later, especially near month boundaries.</p>
+            </div>
             <div id="tkSug"></div>
             <div id="ck" class="pt-gutter-sm">
                 <div class="row items-center">
@@ -464,11 +499,15 @@ globalThis.tailwind.config = {
         <!-- Bookmarklet -->
         <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
             <h2 class="font-headline text-headline-md text-light-on-surface flex items-center gap-gutter-xs">Quick lookup anywhere</h2>
-            <p class="font-body text-body-md text-light-on-surface-variant">A tiny bookmark that works on any page: select Arabic text, click it, and see the abjad value right there &mdash; nothing leaves your browser, same as this page. It uses the default (Mashriqi) values and ignores every rule toggle above; come back here for anything more precise.</p>
-            <div class="row items-center flex-wrap gap-gutter-sm">
+            <p class="font-body text-body-md text-light-on-surface-variant">A tiny bookmark that works on any page: select Arabic text, open it, and see the abjad value right there &mdash; nothing leaves your browser, same as this page. It uses the default (Mashriqi) values and ignores every rule toggle above; come back here for anything more precise.</p>
+            <div class="row items-center flex-wrap gap-gutter-sm" id="bkDesktop">
                 <a id="bookmarkletLink" href="#" class="btn pri" draggable="true" onclick="return false" title="Drag me to your bookmarks bar">&#128269; Abjad value</a>
                 <span class="font-body text-body-md text-light-on-surface-variant">&larr; drag this to your bookmarks bar</span>
                 <button class="btn" id="bookmarkletCopy">Copy the code instead</button>
+            </div>
+            <div class="flex flex-col gap-gutter-sm" id="bkMobile">
+                <p class="font-body text-body-md text-light-on-surface-variant">On a phone there's no bookmarks bar to drag to, but it still works: tap <b>Copy the code</b> below, then in your browser add a new bookmark (or edit any existing one), name it "Abjad value", and paste the copied code as its address. Open that bookmark any time you've selected Arabic text on another page.</p>
+                <button class="btn pri w-fit" id="bookmarkletCopyMobile">Copy the code</button>
             </div>
         </section>
     </main>
@@ -501,5 +540,15 @@ globalThis.tailwind.config = {
 
     <script src="/static/js/anon-id.js"></script>
     <script src="/static/js/abjad.js"></script>
+    <script>
+      // Offline install: register with scope /abjad even though the file is
+      // served from /static/js/ (vercel.json sends it a Service-Worker-Allowed
+      // header so this narrower scope is permitted).
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/static/js/abjad-sw.js", { scope: "/abjad" }).catch(() => {});
+        });
+      }
+    </script>
 </body>
 </html>

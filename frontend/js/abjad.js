@@ -584,6 +584,113 @@
     }
   }
 
+  // Hijri <-> Gregorian date conversion, using the tabular (civil, "Kuwaiti
+  // algorithm") Islamic calendar: a fixed arithmetic calendar, not based on
+  // moon sighting, the same kind many printed Hijri calendars use. It is
+  // deterministic and needs no network lookup, but a locally-announced
+  // (sighting-based) calendar can land a day or two earlier or later,
+  // especially near month boundaries - disclosed in the widget itself.
+  const ISLAMIC_EPOCH_IDN = 1948440;
+  const GREGORIAN_EPOCH_JD = 1721425.5;
+  const HIJRI_MONTHS = [
+    "Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Akhira",
+    "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah",
+  ];
+
+  function dmod(a, b) { return a - b * Math.floor(a / b); }
+  function leapGregorian(year) { return (year % 4 === 0) && !(year % 100 === 0 && year % 400 !== 0); }
+  function gregorianToJD(year, month, day) {
+    return (GREGORIAN_EPOCH_JD - 1) + 365 * (year - 1) + Math.floor((year - 1) / 4) -
+      Math.floor((year - 1) / 100) + Math.floor((year - 1) / 400) +
+      Math.floor((367 * month - 362) / 12) + (month <= 2 ? 0 : (leapGregorian(year) ? -1 : -2)) + day;
+  }
+  function jdToGregorian(jd) {
+    const wjd = Math.floor(jd - 0.5) + 0.5;
+    const depoch = wjd - GREGORIAN_EPOCH_JD;
+    const quadricent = Math.floor(depoch / 146097);
+    const dqc = dmod(depoch, 146097);
+    const cent = Math.floor(dqc / 36524);
+    const dcent = dmod(dqc, 36524);
+    const quad = Math.floor(dcent / 1461);
+    const dquad = dmod(dcent, 1461);
+    const yindex = Math.floor(dquad / 365);
+    let year = quadricent * 400 + cent * 100 + quad * 4 + yindex;
+    if (!(cent === 4 || yindex === 4)) year += 1;
+    const yearday = wjd - gregorianToJD(year, 1, 1);
+    const leapadj = wjd < gregorianToJD(year, 3, 1) ? 0 : (leapGregorian(year) ? 1 : 2);
+    const month = Math.floor(((yearday + leapadj) * 12 + 373) / 367);
+    const day = wjd - gregorianToJD(year, month, 1) + 1;
+    return { year, month, day };
+  }
+  function islamicLeap(year) { return dmod(11 * year + 14, 30) < 11; }
+  function islamicMonthLength(year, month) {
+    if (month === 12) return islamicLeap(year) ? 30 : 29;
+    return month % 2 === 1 ? 30 : 29;
+  }
+  function islamicToIDN(year, month, day) {
+    let idn = ISLAMIC_EPOCH_IDN;
+    if (year >= 1) { for (let y = 1; y < year; y++) idn += islamicLeap(y) ? 355 : 354; }
+    else { for (let y = year; y < 1; y++) idn -= islamicLeap(y) ? 355 : 354; }
+    for (let m = 1; m < month; m++) idn += islamicMonthLength(year, m);
+    return idn + (day - 1);
+  }
+  function idnToIslamic(idn) {
+    let year = Math.floor((idn - ISLAMIC_EPOCH_IDN) / 354.367) + 1;
+    while (islamicToIDN(year, 1, 1) > idn) year--;
+    while (islamicToIDN(year + 1, 1, 1) <= idn) year++;
+    let month = 1;
+    while (month < 12 && islamicToIDN(year, month + 1, 1) <= idn) month++;
+    return { year, month, day: idn - islamicToIDN(year, month, 1) + 1 };
+  }
+  function islamicToJD(year, month, day) { return islamicToIDN(year, month, day) - 0.5; }
+  function jdToIslamic(jd) { return idnToIslamic(Math.floor(jd + 0.5)); }
+  function gregorianToHijri(year, month, day) { return jdToIslamic(gregorianToJD(year, month, day)); }
+  function hijriToGregorian(year, month, day) { return jdToGregorian(islamicToJD(year, month, day)); }
+
+  function initHijriWidget() {
+    const hY = $("hjY"), hM = $("hjM"), hD = $("hjD"), gDate = $("hjG"), out = $("hjOut");
+    if (!hY || !gDate) return;
+    HIJRI_MONTHS.forEach((name, i) => {
+      const opt = document.createElement("option");
+      opt.value = i + 1;
+      opt.textContent = `${i + 1}. ${name}`;
+      hM.appendChild(opt);
+    });
+
+    function setFromGregorian(y, m, d) {
+      const h = gregorianToHijri(y, m, d);
+      hY.value = h.year; hM.value = h.month; hD.value = h.day;
+      gDate.value = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      out.textContent = `${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year} AH`;
+    }
+    function setFromHijri(y, m, d) {
+      const maxDay = islamicMonthLength(y, m);
+      d = Math.min(Math.max(1, d), maxDay);
+      const g = hijriToGregorian(y, m, d);
+      gDate.value = `${String(g.year).padStart(4, "0")}-${String(g.month).padStart(2, "0")}-${String(g.day).padStart(2, "0")}`;
+      out.textContent = `${d} ${HIJRI_MONTHS[m - 1]} ${y} AH`;
+    }
+
+    const today = new Date();
+    setFromGregorian(today.getFullYear(), today.getMonth() + 1, today.getDate());
+
+    [hY, hM, hD].forEach((el) => el.addEventListener("input", () => {
+      const y = parseInt(hY.value, 10), m = parseInt(hM.value, 10), d = parseInt(hD.value, 10);
+      if (y && m && d) setFromHijri(y, m, d);
+    }));
+    gDate.addEventListener("input", () => {
+      if (!gDate.value) return;
+      const [y, m, d] = gDate.value.split("-").map(Number);
+      if (y && m && d) setFromGregorian(y, m, d);
+    });
+    $("hjToday").onclick = () => { const t = new Date(); setFromGregorian(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+    $("hjUseYear").onclick = () => {
+      const y = parseInt(hY.value, 10);
+      if (!y) return;
+      state.tarikh.year = y; $("tkYear").value = y; renderTarikh(); saveState();
+    };
+  }
+
   function initTarikh() {
     let hijriYear = null;
     try {
@@ -1093,11 +1200,17 @@
   function initBookmarklet() {
     const link = $("bookmarkletLink");
     const copyBtn = $("bookmarkletCopy");
-    if (!link || !copyBtn) return;
+    const copyBtnMobile = $("bookmarkletCopyMobile");
+    if (!link && !copyBtn && !copyBtnMobile) return;
     const href = buildBookmarkletHref();
-    link.setAttribute("href", href);
-    link.addEventListener("dragstart", () => logUsage("bookmarklet"));
-    copyBtn.addEventListener("click", () => { copyToClipboard(href); logUsage("bookmarklet"); });
+    if (link) {
+      link.setAttribute("href", href);
+      link.addEventListener("dragstart", () => logUsage("bookmarklet"));
+    }
+    [copyBtn, copyBtnMobile].forEach((btn) => {
+      if (!btn) return;
+      btn.addEventListener("click", () => { copyToClipboard(href); logUsage("bookmarklet"); });
+    });
   }
 
   function init() {
@@ -1106,6 +1219,7 @@
     renderHistory();
     guarded("render", renderMain)();
     initTarikh();
+    initHijriWidget();
     initEvents();
     initBookmarklet();
   }
