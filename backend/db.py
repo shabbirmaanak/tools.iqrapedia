@@ -680,35 +680,43 @@ def get_usage_sessions(gap_minutes: int = 30) -> Dict[str, int]:
     return sessions_per_tool
 
 
-def get_abjad_action_breakdown() -> List[Dict[str, Any]]:
-    """Per-action breakdown for the Abjad admin panel: get_usage_summary()
-    only keeps MAX(unit_label) per tool, collapsing Abjad's five distinct
-    actions (saves, copies, share cards, arabic checks, number conversions -
-    see frontend/js/abjad.js's logUsage calls) into one arbitrary label. This
-    re-queries the same usage_events rows grouped by unit_label instead, so
-    the admin panel can show what people actually do with the tool, not just
-    one combined count. Excludes the site owner's own registered devices,
-    same reasoning as get_usage_summary()."""
+def get_action_breakdown_all_tools() -> Dict[str, List[Dict[str, Any]]]:
+    """Per-(tool, action) breakdown for the Usage Stats admin panel:
+    get_usage_summary() only keeps MAX(unit_label) per tool, collapsing a
+    tool's distinct action types into one arbitrary label. Most tools only
+    ever log one action type so that loses nothing, but a few (e.g. Abjad's
+    saves, copies, share cards, arabic checks, number conversions - see
+    frontend/js/abjad.js's logUsage calls) log several. This re-queries the
+    same usage_events rows grouped by (tool, unit_label) instead, so every
+    tool that logs more than one action type gets the same breakdown, not
+    just a single special-cased one. Excludes the site owner's own
+    registered devices, same reasoning as get_usage_summary()."""
     client = _get_client()
     if client is None:
-        return []
+        return {}
     try:
         rs = client.execute("""
             SELECT
+                tool,
                 unit_label,
                 COUNT(*) AS events,
                 COUNT(DISTINCT NULLIF(user_hash, '')) AS unique_users,
                 MAX(created_at) AS last_used
             FROM usage_events
-            WHERE tool = 'abjad' AND is_admin = 0
-            GROUP BY unit_label
-            ORDER BY events DESC
+            WHERE is_admin = 0
+            GROUP BY tool, unit_label
+            ORDER BY tool, events DESC
         """)
     except Exception as e:
-        print(f"Error loading abjad action breakdown: {e}")
-        return []
-    cols = ["unit_label", "events", "unique_users", "last_used"]
-    return [dict(zip(cols, row)) for row in rs.rows]
+        print(f"Error loading action breakdown: {e}")
+        return {}
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for tool, unit_label, events, unique_users, last_used in rs.rows:
+        out.setdefault(tool, []).append({
+            "unit_label": unit_label, "events": events,
+            "unique_users": unique_users, "last_used": last_used,
+        })
+    return out
 
 
 def get_usage_by_country() -> List[Dict[str, Any]]:
