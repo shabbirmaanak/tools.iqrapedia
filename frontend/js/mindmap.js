@@ -30,8 +30,8 @@ function use(data, mapId, mapRole) {
   if (isFlow() && map.root.ch.some(n => n.x === undefined)) { tidy(); layout(); }
   fit();
 }
-const address = () => !Home.open && history.replaceState({ ed: 1 }, '', location.pathname + (id && !Store.isLocal(id) ? '?m=' + id + (embed ? '&embed=1' : '') : ''));
-const save = () => { if (canEdit()) { id = Store.save(id, map); Store.write('mm:last', id); state(); } };
+const address = () => !Home.open && history.replaceState({ ed: 1 }, '', location.pathname + (id ? '?m=' + id + (embed ? '&embed=1' : '') : ''));
+const save = () => { if (canEdit()) { const was = id; id = Store.save(id, map); Store.write('mm:last', id); state(); if (was !== id) address(); } };
 function change(f) {
   if (mode) return;
   if (!canEdit()) return say('You are viewing this map. Make your own copy to change it.');
@@ -116,7 +116,7 @@ function show() {
 function state() {
   $('b-undo').disabled = !undo.length || !canEdit(); $('b-redo').disabled = !redo.length || !canEdit();
   const s = Store.status(id);
-  $('state').textContent = role === 'viewer' ? 'View only' : s === 'none' ? 'Not saved yet. It saves once you change it.' : s === 'saved' ? 'Saved' : navigator.onLine ? 'Saving' : 'Kept in this browser until you are online';
+  $('state').textContent = role === 'viewer' ? 'View only' : s === 'none' ? 'Not saved yet. It saves once you change it.' : s === 'saved' ? 'Saved' : s === 'here' ? 'Saved on this device only' : s === 'full' ? 'Not saved. This browser has no room left.' : navigator.onLine ? 'Saving' : 'Kept in this browser until you are online';
 }
 
 const tints = new Map(), { TINTS, SHAPES, joinLine } = Draw;
@@ -476,11 +476,11 @@ function template(t) {
 }
 const linkBox = (i, url, label) => `<label for="${i}">${label}</label><div class="link"><input type="text" id="${i}" readonly value="${esc(url)}"><button data-copy="${i}">Copy</button></div>`;
 const wireCopy = () => each('[data-copy]', b => { const f = $(b.dataset.copy); f.select(); navigator.clipboard.writeText(f.value).then(() => say('Copied.'), () => { document.execCommand('copy'); say('Copied.'); }); });
-function device() { open(`<h2>Open my maps on another device</h2><p>Open this link on your phone or computer and all your maps will be there. Keep it as a bookmark too, because clearing this browser would lose your way back to them.</p>${linkBox('l-me', `${location.origin}${location.pathname}#me=${Store.keys()[0]}`, 'Your private link')}<p><b>Do not send it to anyone.</b> Whoever has it can open, change and delete all your maps.</p>${row()}`); wireCopy(); }
 async function share() {
   stop();
   if (role !== 'owner') { open(`<h2>Share</h2>${linkBox('l-v', location.origin + location.pathname + '?m=' + id, 'Link to this map')}<p>Only the owner can change who may open or edit it.</p>${row()}`); return wireCopy(); }
   if (!id) save();
+  if (!Store.who) return Account.signIn('A map can be shared once it is in your account. The people you share it with do not need to sign in.', { share: id });
   open('<h2>Share</h2><p>Saving your map first…</p>'); await Store.flush();
   if (Store.isLocal(id)) { if (dlg.open) open(`<h2>Share</h2><p>The map is not saved to the site yet. Check your internet connection and try again.</p>${row()}`); return; }
   const e = Store.index[id];
@@ -522,14 +522,18 @@ function deeniSettings() {
   const set = v => { pref.lenses = { ...pref.lenses, [viewKey()]: v }; savePref(); say('Saved in this browser.'); }; $('v-go').onclick = () => set($('v-b').value.trim()); $('v-r').onclick = () => { set(''); $('v-b').value = branches(); };
 }
 const KEYS = [['Tab', 'Add a branch or next step'], ['Enter', 'Add one beside it'], ['F2 or typing', 'Edit the words'], ['Shift + Enter', 'New line while editing'], ['Delete', 'Delete the branch'], ['Arrows', 'Move around the map'], ['Alt + Up or Down', 'Move the branch up or down'], ['Space', 'Close or open the branch'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + C, X, V, D', 'Copy, cut, paste, duplicate'], ['Ctrl + F', 'Find']];
-const help = () => { open(`<h2>Help</h2><p>Tap a branch to select it, tap twice to edit it. Drag it onto another branch to move it there. Drag the empty space to move the map, and pinch or scroll to zoom.</p><p>Your maps are saved to this site as you work. There is no login: this browser holds the key to them. To reach them from elsewhere, use <button id="k-dev" style="color:var(--pri);text-decoration:underline;padding:0;min-height:0">your private link</button>.</p><h2>Keyboard</h2><div class="list">${KEYS.map(k => `<div style="justify-content:space-between"><span>${k[1]}</span><kbd>${k[0]}</kbd></div>`).join('')}</div>${row()}`); $('k-dev').onclick = device; };
+const help = () => { open(`<h2>Help</h2><p>Tap a branch to select it, tap twice to edit it. Drag it onto another branch to move it there. Drag the empty space to move the map, and pinch or scroll to zoom.</p><p>${Store.who ? 'Your maps are saved to your account as you work, so they are on every device where you sign in.' : 'You are not signed in, so the maps you make stay in this browser. Sign in to have them on your other devices too.'}</p><h2>Keyboard</h2><div class="list">${KEYS.map(k => `<div style="justify-content:space-between"><span>${k[1]}</span><kbd>${k[0]}</kbd></div>`).join('')}</div>${row()}`); };
 function menu() {
-  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['home', 'My maps and templates', home], ['devices', 'My maps on another device', device], ['help', 'Help and shortcuts', help]]);
+  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['home', 'My maps and templates', home], [Store.who ? 'account_circle' : 'login', Store.who ? 'My account' : 'Sign in', Account.panel], ['help', 'Help and shortcuts', help]]);
   open(`<h2>Menu</h2>${html}<p style="margin-top:16px"><a href="/">All Lisan al-Dawat tools</a></p>${row()}`); wire();
 }
 
 /* ---------- files ---------- */
-async function bring(input, name) { try { const m = await Files.parse(input, name); dlg.close(); begin(m); say('Imported as a new map.'); } catch { say('That could not be read as a mind map.'); } }
+async function bring(input, name) {
+  // A download of every map comes back as separate maps.
+  let all = null; try { all = JSON.parse(input instanceof Blob ? await input.text() : input).maps; } catch {}
+  if (Array.isArray(all)) { let n = 0; for (const x of all) try { Store.save(null, cleanMap(x)); n++; } catch {} dlg.close(); home(); return say(n === 1 ? '1 map imported.' : `${n} maps imported.`); }
+  try { const m = await Files.parse(input, name); dlg.close(); begin(m); say('Imported as a new map.'); } catch { say('That could not be read as a mind map.'); } }
 function importView() {
   open(`<h2>Import</h2><p>WiseMapping, FreeMind or Freeplane (.mm), XMind, OPML, an indented list, or a backup from here. It opens as a new map.</p>${row('Close', '<button class="p" id="i-f">Choose a file</button>')}<label for="i-t">Or paste a list</label><textarea id="i-t" dir="auto" placeholder="Topic&#10;  First point&#10;    Detail&#10;  Second point"></textarea><div class="row"><button id="i-go">Make a mind map</button><button id="i-flow">Make a workflow</button></div><p><small>For a workflow, write one step per line. End a line with ? for a decision. To choose the arrows yourself, write lines such as Approved? -> Do the work: Yes</small></p>`);
   $('i-f').onclick = () => $('file').click(); $('i-go').onclick = () => $('i-t').value.trim() ? bring($('i-t').value, 'Imported map') : $('i-t').focus();
@@ -652,7 +656,7 @@ function leave() {
 function modeKey(e) { awake(); if (e.key === 'Escape') leave(); else if (mode === 'play') { if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('y-p').click(); } else if (e.key === 'ArrowRight') $('y-n').click(); else if (e.key === 'ArrowLeft') $('y-b').click(); } }
 
 /* ---------- buttons, saving, start ---------- */
-$('b-maps').onclick = home; $('h-dev').onclick = device; $('h-imp').onclick = importView; $('b-find').onclick = search; $('b-share').onclick = share; $('b-menu').onclick = menu;
+$('b-maps').onclick = home; $('h-acc').onclick = Account.panel; $('h-acc').lastElementChild.textContent = Store.who ? 'Account' : 'Sign in'; $('h-imp').onclick = importView; $('b-find').onclick = search; $('b-share').onclick = share; $('b-menu').onclick = menu;
 $('b-undo').onclick = () => rewind(undo, redo); $('b-redo').onclick = () => rewind(redo, undo);
 $('z-in').onclick = () => zoom(1.25); $('z-out').onclick = () => zoom(.8); $('z-fit').onclick = () => fit(true);
 $('title').onchange = e => change(() => map.title = e.target.value.trim() || 'Untitled map');
@@ -662,6 +666,8 @@ $('b-copy').onclick = () => { const m = JSON.parse(JSON.stringify(map)); m.title
 Store.on.state = () => { if (map) state(); };
 Store.on.moved = (was, now) => { if (id === was) { id = now; Store.write('mm:last', id); address(); state(); } };
 Store.on.problem = say;
+/* The same map changed in another tab of this browser. */
+Store.on.changed = i => { if (i === id && !editing && !mode && Store.body(i)) { const keep = [vx, vy, vz], s = sel; use(Store.body(i), i, Store.index[i].role); if (find(s)) sel = s; [vx, vy, vz] = keep; camera(); show(); } };
 Store.on.conflict = i => {
   if (i !== id) return Store.settle(i, 'both').catch(() => {});
   open(`<h2>This map was changed somewhere else</h2><p>It was saved from another device or by someone else while you were working. What should happen to your changes?</p><div class="list"><button data-h="both"><b>Keep both</b><small>Your version becomes a separate map, and this one shows the other changes.</small></button><button data-h="mine"><b>Use mine</b><small>Replaces the other changes. They stay under Earlier versions if ten minutes have passed since the last one was kept.</small></button><button data-h="theirs"><b>Use the other version</b><small>Your last changes are dropped.</small></button></div>`);
@@ -684,7 +690,7 @@ const sample = () => ({ title: 'Sample map', theme: 'colorful', root: node('Your
 const ask = new URLSearchParams(location.search), hash = location.hash.slice(1), embed = ask.has('embed');
 new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w !== view.seen) { view.seen = w; if (mode === 'play') scene(); else fit(); } }).observe(view);
 (async () => {
-  const wanted = /^[\w-]{10,40}$/.test(ask.get('m') || '') ? ask.get('m') : '', edit = /^e=[\w-]{20,64}$/.test(hash) ? hash.slice(2) : '', me = /^me=[\w-]{32,128}$/.test(hash) ? hash.slice(3) : '';
+  const wanted = /^[\w-]{10,40}$/.test(ask.get('m') || '') ? ask.get('m') : '', edit = /^e=[\w-]{20,64}$/.test(hash) ? hash.slice(2) : '';
   // Secret parts leave the address bar at once, so copying the address never gives them away.
   if (hash) history.replaceState(null, '', location.pathname + location.search);
   document.body.classList.toggle('embed', embed);
@@ -693,14 +699,12 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
     async open(i) { enter(); if (!await openMap(i)) home(); },
     async copy(i) { try { const d = (await Store.open(i)).data; d.title = `${d.title} (copy)`.slice(0, 120); begin(d); } catch (e) { say(e.message); } },
   });
-  const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
+  const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); if (!(Store.who && Store.isLocal(wanted))) say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
   addEventListener('popstate', async () => { const m = new URLSearchParams(location.search).get('m'); if (dlg.open) dlg.close(); if (m && history.state?.ed) { Home.hide(); if (m !== id) await openMap(m); else show(); } else home(); });
-  await start(); 
+  Object.assign(Account.ui, { open, row, each, say, home, download: Files.download, async share(i) { enter(); if (await openMap(i)) share(); else home(); } });
+  await start();
   if (wanted && id === wanted) { if (ask.has('play')) play(true); else if (ask.has('learn')) learn(); }
-  if (me && me !== Store.keys()[0]) {
-    open(`<h2>Bring your maps to this device?</h2><p>Only continue if this is your own private link. Maps you make here will be saved with it. Maps already in this browser stay.</p>${row('Not now', '<button class="p" id="me-go">Bring my maps</button>')}`);
-    $('me-go').onclick = async () => { Store.addKey(me); try { await Store.list(); } catch (e) { say(e.message); } dlg.close(); home(); };
-  }
+  if (!embed && await Account.check()) Account.begin();
   Store.flush(); document.fonts.ready.then(() => { layout(); if (mode === 'play') scene(); else fit(); });
 })();
 })();

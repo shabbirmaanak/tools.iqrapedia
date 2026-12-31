@@ -124,7 +124,7 @@ dialog kbd { background: var(--sf2); border-radius: 4px; padding: 2px 7px; font:
 label { display: block; font-weight: 700; margin: 12px 0 4px; }
 label.c { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 4px 0; font-weight: 400; }
 label.c input { width: 22px; height: 22px; accent-color: var(--pri); flex: none; }
-input[type=text], input[type=search], input[type=url], textarea, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--edge); border-radius: 6px; background: #fff; }
+input[type=text], input[type=search], input[type=url], input[type=email], textarea, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--edge); border-radius: 6px; background: #fff; }
 textarea { min-height: 110px; resize: vertical; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .row button, .list button, .tiles button { border: 1.5px solid var(--edge); }
@@ -162,7 +162,9 @@ textarea { min-height: 110px; resize: vertical; }
 #land > * { padding-inline: max(16px, calc((100% - 1160px) / 2)); }
 .top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px; min-height: 58px; background: var(--pri); color: #fff; }
 .top b { font: 700 19px "Gelasio", serif; margin-inline: 8px auto; } .top img { width: 38px; height: 38px; padding: 2px; border-radius: 6px; background: #fff; display: block; }
-.top a:not(:first-child) { color: #fff; padding: 12px 10px; text-decoration: none; white-space: nowrap; } .top a:hover { text-decoration: underline; }
+.top a:not(:first-child) { color: #fff; padding: 12px 10px; text-decoration: none; white-space: nowrap; } .top a:hover { text-decoration: underline; } .top button { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px; color: #fff; font-weight: 700; white-space: nowrap; } .top button:hover { background: var(--pri-d); }
+#m-here { margin: 0 0 14px; color: var(--mute); } #m-here button, #m-bin { color: var(--pri); text-decoration: underline; padding: 0; min-height: 0; } #m-bin { margin-top: 14px; min-height: 44px; }
+#a-err { padding: 10px 12px; border-radius: 6px; background: #fdecec; color: #8c1d1d; } .or { text-align: center; color: var(--mute); } #a-g { min-height: 44px; margin-top: 12px; } .row .bad { background: #a32020; border-color: #a32020; color: #fff; } .list .o small { display: block; }
 .hero { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center; padding-block: 48px; background: var(--sf); }
 .hero h1 { margin: 0; font: 700 clamp(34px, 5vw, 56px)/1.08 "Gelasio", serif; color: var(--pri-d); text-wrap: balance; } .hero p { font-size: 18px; max-width: 34em; color: var(--mute); } .hero small { color: var(--mute); font-size: 15px; }
 .start { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 14px; } .start button { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 18px; border: 1.5px solid var(--pri); color: var(--pri); font-weight: 700; background: #fff; }
@@ -218,7 +220,7 @@ body[data-mode=recall] #zoom { display: grid; }
 
 body.embed #bar, body.embed #dock { display: none; }
 @media (max-width: 1000px) { #b-maps span { display: none; } }
-@media (max-width: 760px) { .hero { grid-template-columns: 1fr; gap: 24px; padding-block: 28px; } .cards { grid-template-columns: 1fr 1fr; gap: 18px 12px; } .own > button b { padding-inline-end: 0; } .acts { position: static; } .top a:not(:first-child):not(.keep) { display: none; } .start button { flex: 1 1 40%; justify-content: center; padding: 0 10px; } }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr; gap: 24px; padding-block: 28px; } .cards { grid-template-columns: 1fr 1fr; gap: 18px 12px; } .own > button b { padding-inline-end: 0; } .acts { position: static; } .top a:not(:first-child) { display: none; } .start button { flex: 1 1 40%; justify-content: center; padding: 0 10px; } }
 @media (max-width: 760px) { #state, #b-find, #home { display: none; } #title { font-size: 17px; } #bar button { padding: 0 8px; } }
 @media (max-width: 430px) { #b-share span { display: none; } }
 @media print {

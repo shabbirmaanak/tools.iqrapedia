@@ -35,7 +35,7 @@ from backend import db
 from backend import geoip
 from backend import phonetic_engine
 from backend import lisanly_db
-from backend import mindmap
+from backend import maps_accounts, maps_vault, mindmap
 
 app = FastAPI(
     title="Lisan al Dawat Alkanz Unicode Document Converter",
@@ -43,6 +43,7 @@ app = FastAPI(
     version="2.0.0"
 )
 
+app.include_router(maps_accounts.router)  # before the maps, whose addresses would match it
 app.include_router(mindmap.router)
 
 ADMIN_EMAIL = os.environ.get("LSD_ADMIN_EMAIL", "").strip().lower()
@@ -326,7 +327,7 @@ def _describe_mindmap_caller(request: Request) -> Tuple[str, Dict[str, Any]]:
     }
 
 
-mindmap.describe_caller = _describe_mindmap_caller
+maps_vault.describe_caller = _describe_mindmap_caller
 
 
 @app.get("/api/presets")

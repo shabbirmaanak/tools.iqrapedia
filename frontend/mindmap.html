@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mind Maps and Workflows — Lisan al-Dawat Tools</title>
-<meta name="description" content="Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link. Free, no login.">
+<meta name="description" content="Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link. Free, and you can start without signing in.">
 <meta name="referrer" content="same-origin">
 <meta property="og:title" content="Mind Map — Lisan al-Dawat Tools">
 <meta property="og:description" content="Open this map, or make your own mind maps, workflows and quizzes.">
@@ -44,17 +44,17 @@
 <section id="show" hidden aria-label="Presentation"></section>
 <div id="play" role="toolbar" aria-label="Display controls" hidden></div>
 <main id="land" hidden>
-  <header class="top"><a href="/" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a><b>Mind Maps and Workflows</b><a href="#g">Templates</a><a href="#uses">What it does</a><a class="keep" href="/">All tools</a></header>
+  <header class="top"><a href="/" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a><b>Mind Maps and Workflows</b><a href="#g">Templates</a><a href="#uses">What it does</a><a href="/">All tools</a><button id="h-acc"><i class="ms" aria-hidden="true">account_circle</i><span>Sign in</span></button></header>
   <div class="hero">
     <div>
       <h1>Put your ideas on one page</h1>
       <p>Make mind maps, workflows, charts, notice boards and quizzes in English, Arabic, Lisan al-Dawat or Urdu.</p>
       <div class="start"><button class="p" id="h-map"><i class="ms">account_tree</i>New mind map</button><button id="h-flow"><i class="ms">schema</i>New workflow</button><button id="h-imp"><i class="ms">upload_file</i>Import</button></div>
-      <small>Free, with no login. Your work saves as you go.</small>
+      <small>Free. Start without signing in. Sign in only to use your maps on another device or to share them.</small>
     </div>
     <div id="h-pic"></div>
   </div>
-  <section class="part" id="mine" hidden><div class="line"><h2>My maps</h2><button id="m-all"></button></div><div class="cards" id="m-list"></div></section>
+  <section class="part" id="mine" hidden><div class="line"><h2>My maps</h2><button id="m-all"></button></div><p id="m-here" hidden>Maps marked “on this device only” are kept in this browser. Clearing it deletes them, and anyone who uses this browser can open them. <button id="m-sign">Sign in to keep them safe</button></p><div class="cards" id="m-list"></div><button id="m-bin" hidden></button></section>
   <section class="part" id="g">
     <h2>Start from a template</h2>
     <input type="search" id="g-q" placeholder="Search templates, such as timeline or budget" aria-label="Search templates and my maps">
@@ -69,7 +69,7 @@
       <div><i class="ms">print</i><h3 style="margin:4px 0">Print it or move it</h3><p>Save a PDF or picture. Bring maps in from WiseMapping, Xmind or FreeMind.</p></div>
     </div>
   </section>
-  <footer class="foot">There is no login, so this browser holds the key to your maps. <button id="h-dev">Open them on another device</button>, and keep that link safe. Quran text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a>.</footer>
+  <footer class="foot">Maps you make without signing in stay in your own browser. Quran text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a>.</footer>
 </main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
@@ -78,6 +78,7 @@
 <script src="/static/js/anon-id.js"></script>
 <script src="/static/js/mindmap-data.js"></script>
 <script src="/static/js/mindmap-store.js"></script>
+<script src="/static/js/mindmap-account.js"></script>
 <script src="/static/js/mindmap-files.js"></script>
 <script src="/static/js/mindmap-flow.js"></script>
 <script src="/static/js/mindmap-draw.js"></script>
