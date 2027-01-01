@@ -176,8 +176,8 @@ globalThis.tailwind.config = {
           <div id="suite-tablist" role="tablist" aria-label="Toolkit sections" class="flex sm:inline-flex w-full sm:w-auto items-stretch sm:items-center gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container border border-light-outline-variant">
             <button role="tab" aria-selected="true" data-filter="all" class="suite-tab flex-1 sm:flex-none flex items-center justify-center gap-gutter-xs whitespace-nowrap px-gutter-xs sm:px-gutter-md py-gutter-sm sm:py-gutter-xs rounded-sm bg-light-surface-container-lowest text-light-primary font-body text-label-sm sm:text-label-lg border border-light-outline-variant transition-colors duration-state-change">
               <span class="material-symbols-outlined text-body-lg sm:hidden" aria-hidden="true">apps</span>
-              <span class="sm:hidden">All (7)</span>
-              <span class="hidden sm:inline">All Tools (7)</span>
+              <span class="sm:hidden">All (9)</span>
+              <span class="hidden sm:inline">All Tools (9)</span>
             </button>
             <button role="tab" aria-selected="false" data-filter="documents" class="suite-tab flex-1 sm:flex-none flex items-center justify-center gap-gutter-xs whitespace-nowrap px-gutter-xs sm:px-gutter-md py-gutter-sm sm:py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-sm sm:text-label-lg transition-colors duration-state-change">
               <span class="material-symbols-outlined text-body-lg sm:hidden" aria-hidden="true">description</span>
@@ -205,92 +205,96 @@ globalThis.tailwind.config = {
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
-        <a href="/awraq" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/awraq" data-tool="awraq" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_stories</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">auto_stories</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Awraq Booklet Converter</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">RTL 2-up imposition &middot; A5 / A4</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Awraq Booklet Converter</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">RTL 2-up imposition &middot; A5 / A4</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Upload a long sermon PDF and split it into print-ready, right-to-left saddle-stitch booklet sets — download, print, fold, and staple.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/awraq</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/pagination" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/pagination" data-tool="pagination" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">format_list_numbered</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">format_list_numbered</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Insert Page Numbers</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Word &middot; PDF &middot; Images</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Insert Page Numbers</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Word &middot; PDF &middot; Images</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Paginate a Word document, PDF, or image with Western, Eastern Arabic-Indic (١٢٣), or Persian/Urdu digits in any font.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/pagination</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/converter" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/converter" data-tool="converter" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">document_scanner</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">document_scanner</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Document &amp; OCR Converter</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Alkanz / Kanzmarjan &rarr; Word</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Document &amp; OCR Converter</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Alkanz / Kanzmarjan &rarr; Word</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Recover an editable Word file from a PDF and repair broken legacy Lisan al-Dawat font encodings using community-verified layouts.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/converter</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/office" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/office" data-tool="office" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">swap_horiz</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">swap_horiz</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">PDF &amp; Office Converter</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">PDF &middot; DOCX &middot; XLSX &middot; PPTX</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">PDF &amp; Office Converter</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">PDF &middot; DOCX &middot; XLSX &middot; PPTX</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Switch between PDF and editable Word, Excel, or PowerPoint — with local OCR fallback for flattened scans.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/office</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
       </div>
     </section>
@@ -306,136 +310,142 @@ globalThis.tailwind.config = {
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
-        <a href="/lisanly" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/lisanly" data-tool="lisanly" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">spellcheck</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">spellcheck</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Lisanly</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Spell checker</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Lisanly</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Spell checker</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Spell checker for Lisan al-Dawat following house style. Catches misspellings and letter-form mismatches as you type.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/lisanly</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/phonetic" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/phonetic" data-tool="phonetic" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">translate</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">translate</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Phonetic Typing</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Bidirectional live</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Phonetic Typing</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Bidirectional live</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Type English phonetically — like a WhatsApp message — and see it turned into Lisan al-Dawat script live, in either direction.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/phonetic</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/doubletap" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/doubletap" data-tool="doubletap" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">keyboard</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">keyboard</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Double-Tap Letter Fix</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Unicode repair</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Double-Tap Letter Fix</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Unicode repair</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Fix old text where a letter was pressed twice (سس, كك, ثث) into the single Unicode character گ، ٹ، چ، ں، ے or پ.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/doubletap</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/abjad" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/abjad" data-tool="abjad" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">calculate</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">calculate</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Abjad &middot; ابجد</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Abjad &middot; tarikh &middot; Arabic check</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Abjad &middot; ابجد</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Abjad &middot; tarikh &middot; Arabic check</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Abjad (hisab al-jummal) calculator with a letter-by-letter breakdown, a tarikh chronogram maker, and a built-in Arabic grammar check. Nothing you type leaves this page.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/abjad</span>
-          </footer>
+                    </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/mindmap" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/mindmap" data-tool="mindmap" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">account_tree</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">account_tree</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Mind Maps and Workflows</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Create &middot; save &middot; share</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Mind Maps and Workflows</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Create &middot; save &middot; share</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Make mind maps, workflows, displays for a screen, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/mindmap</span>
           </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
-        <a href="/chogadiya" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <a href="/chogadiya" data-tool="chogadiya" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">schedule</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">schedule</span>
               </span>
               <div>
-                <h3 class="font-body text-title-lg text-light-on-surface">Chogadiya</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant">Planetary hours clock</p>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Chogadiya</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Planetary hours clock</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
           </header>
-          <p class="font-body text-body-md text-light-on-surface-variant">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
             Shows the present Chogadiya (day and night planetary hour) for your place, and whether it is excellent, good, normal, or unfavourable — plus the full Sa'at list for any date.
           </p>
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary">Live &middot; Open tool</span>
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/chogadiya</span>
           </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
       </div>
     </section>
@@ -718,6 +728,48 @@ globalThis.tailwind.config = {
           submitBtn.innerHTML = '<span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span> Send feedback';
         }
       });
+    })();
+  </script>
+
+  <!-- Tile content + paused state, from the admin's tool on/off switches -->
+  <script>
+    (function () {
+      fetch('/api/tools')
+        .then(res => res.json())
+        .then(data => {
+          const bySlug = {};
+          (data.tools || []).forEach(t => { bySlug[t.slug] = t; });
+          document.querySelectorAll('[data-tool]').forEach(tile => {
+            const t = bySlug[tile.dataset.tool];
+            if (!t) return;
+            const set = (field, text) => {
+              const el = tile.querySelector(`[data-field="${field}"]`);
+              if (el) el.textContent = text;
+            };
+            set('icon', t.icon);
+            set('name', t.display_name);
+            set('tagline', t.tagline);
+            set('desc', t.description);
+            const badge = tile.querySelector('[data-field="badge"]');
+            const reason = tile.querySelector('[data-field="reason"]');
+            if (!t.enabled) {
+              tile.classList.add('opacity-70');
+              if (badge) {
+                badge.textContent = 'Paused';
+                badge.classList.remove('text-light-primary');
+                badge.classList.add('text-light-error');
+              }
+              if (reason) {
+                reason.textContent = t.disabled_reason || 'Temporarily unavailable.';
+                reason.classList.remove('hidden');
+              }
+            }
+          });
+        })
+        .catch(() => {
+          // Best-effort only; the page's own static content (matching the
+          // defaults every tool is seeded with) is already a correct fallback.
+        });
     })();
   </script>
 

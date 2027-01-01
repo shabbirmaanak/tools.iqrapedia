@@ -378,9 +378,15 @@ globalThis.tailwind.config = {
 
     <!-- Scripts -->
     <script type="module">
-        import { upload } from 'https://esm.sh/@vercel/blob@latest/client';
+        // Pinned to the exact version api/pagination-blob-auth.js runs
+        // server-side (package-lock.json resolves the server's ^2.9.0 to
+        // exactly 2.9.0), so the client and server never drift onto
+        // mismatched major versions of the protocol.
+        import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
         window.__paginationBlobUpload = upload;
     </script>
+    <script>window.TOOL_SLUG = 'pagination';</script>
+    <script src="/static/js/tool-gate.js"></script>
     <script src="/static/js/anon-id.js"></script>
     <script src="/static/js/pagination.js"></script>
     <script>

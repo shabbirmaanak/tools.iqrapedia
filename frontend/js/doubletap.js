@@ -73,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const form = new FormData();
         form.append('text', text);
         form.append('preset', 'doubletap');
+        form.append('source_tool', 'doubletap');
 
         const res = await fetch('/api/convert', { method: 'POST', body: form });
         const data = await safeJson(res);
@@ -125,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/api/export-docx', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: 'Lisan al Dawat Document', text: lastConverted })
+                body: JSON.stringify({ title: 'Lisan al Dawat Document', text: lastConverted, source_tool: 'doubletap' })
             });
             if (!res.ok) {
                 showToast('Could not generate the Word file.', 'error');
@@ -153,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const form = new FormData();
             form.append('file', file);
             form.append('preset', 'doubletap');
+            form.append('source_tool', 'doubletap');
             const res = await fetch('/api/convert', { method: 'POST', body: form });
             const data = await safeJson(res);
             if (!data.success) {
