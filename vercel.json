@@ -30,6 +30,10 @@
       "use": "@vercel/node"
     },
     {
+      "src": "api/chogadiya-where.js",
+      "use": "@vercel/node"
+    },
+    {
       "src": "frontend/**",
       "use": "@vercel/static"
     }
@@ -74,6 +78,10 @@
       "dest": "/api/lisanly-suggest.cjs"
     },
     {
+      "src": "/api/chogadiya/where",
+      "dest": "/api/chogadiya-where.js"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/backend/app.py"
     },
@@ -112,6 +120,10 @@
     {
       "src": "/abjad",
       "dest": "/frontend/abjad.html"
+    },
+    {
+      "src": "/chogadiya",
+      "dest": "/frontend/chogadiya/index.html"
     },
     {
       "src": "/(.*)",
