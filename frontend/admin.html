@@ -175,47 +175,47 @@ globalThis.tailwind.config = {
                     </div>
                 </div>
 
-                <nav aria-label="Admin sections" class="flex lg:flex-col gap-gutter-xs w-full justify-between lg:justify-start">
-                    <button data-tab="suggestions" class="nav-link active flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
+                <nav aria-label="Admin sections" class="flex lg:flex-col gap-gutter-xs w-full overflow-x-auto lg:overflow-visible justify-start">
+                    <button data-tab="suggestions" class="nav-link active shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">lightbulb</span>
                         <span class="hidden lg:inline flex-1 text-left">Text Suggestions</span>
                         <span class="lg:hidden">Suggest</span>
                         <span id="badge-suggestions" class="badge-count hidden bg-light-secondary-container text-light-on-secondary-container absolute top-0 right-2 lg:static">0</span>
                     </button>
-                    <button data-tab="handwriting" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
+                    <button data-tab="handwriting" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">draw</span>
                         <span class="hidden lg:inline flex-1 text-left">Handwriting Samples</span>
                         <span class="lg:hidden">Writing</span>
                         <span id="badge-handwriting" class="badge-count hidden bg-light-secondary-container text-light-on-secondary-container absolute top-0 right-2 lg:static">0</span>
                     </button>
-                    <button data-tab="feedback" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
+                    <button data-tab="feedback" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">chat_bubble</span>
                         <span class="hidden lg:inline flex-1 text-left">Feedback</span>
                         <span class="lg:hidden">Feedback</span>
                         <span id="badge-feedback" class="badge-count hidden bg-light-secondary-container text-light-on-secondary-container absolute top-0 right-2 lg:static">0</span>
                     </button>
-                    <button data-tab="usage" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                    <button data-tab="usage" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">bar_chart</span>
                         <span class="hidden lg:inline flex-1 text-left">Usage Stats</span>
                         <span class="lg:hidden">Usage</span>
                     </button>
-                    <button data-tab="health" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
+                    <button data-tab="health" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container relative">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">health_and_safety</span>
                         <span class="hidden lg:inline flex-1 text-left">Tool Health</span>
                         <span class="lg:hidden">Health</span>
                         <span id="badge-health" class="badge-count hidden bg-light-error text-light-on-error absolute top-0 right-2 lg:static">0</span>
                     </button>
-                    <button data-tab="upload" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                    <button data-tab="upload" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
                         <span class="hidden lg:inline flex-1 text-left">Upload Content</span>
                         <span class="lg:hidden">Upload</span>
                     </button>
-                    <button data-tab="lisanly-words" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                    <button data-tab="lisanly-words" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">spellcheck</span>
                         <span class="hidden lg:inline flex-1 text-left">Lisanly Words</span>
                         <span class="lg:hidden">Lisanly</span>
                     </button>
-                    <button data-tab="tools" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                    <button data-tab="tools" class="nav-link shrink-0 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">toggle_on</span>
                         <span class="hidden lg:inline flex-1 text-left">Tools</span>
                         <span class="lg:hidden">Tools</span>
