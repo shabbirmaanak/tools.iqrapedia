@@ -434,6 +434,7 @@ FEEDBACK_TOOL_LABELS = {
     "phonetic": "Phonetic Typing",
     "lisanly": "Lisanly (external tool)",
     "abjad": "Abjad Calculator",
+    "mindmap": "Mind Map",
     "general": "General feedback / whole website",
     "new_idea": "A new tool idea",
 }
@@ -602,6 +603,7 @@ TOOL_DISPLAY_NAMES = {
     "lisanly_extension": "Lisanly Browser Extension (downloads)",
     "lisanly_keyboard": "Lisanly Android Keyboard (downloads)",
     "abjad": "Abjad Calculator",
+    "mindmap": "Mind Map",
 }
 
 
@@ -2249,6 +2251,14 @@ async def read_abjad():
     if os.path.exists(abjad_file):
         return FileResponse(abjad_file)
     return {"message": "Abjad calculator page not found."}
+
+
+@app.get("/mindmap")
+async def read_mindmap():
+    mindmap_file = os.path.join(frontend_dir, "mindmap.html")
+    if os.path.exists(mindmap_file):
+        return FileResponse(mindmap_file)
+    return {"message": "Mind map page not found."}
 
 
 @app.get("/chogadiya")

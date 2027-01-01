@@ -122,6 +122,10 @@
       "dest": "/frontend/abjad.html"
     },
     {
+      "src": "/mindmap",
+      "dest": "/frontend/mindmap.html"
+    },
+    {
       "src": "/chogadiya",
       "dest": "/frontend/chogadiya/index.html"
     },
