@@ -306,6 +306,7 @@ class ExportDocxRequest(BaseModel):
     text: str
     font_name: str = "Amiri"
     font_size: int = 14
+    source_tool: str = "converter"
 
 
 class ExportDocxLayoutRequest(BaseModel):
@@ -534,6 +535,9 @@ async def phonetic_convert(req: PhoneticConvertRequest, request: Request):
     """Server-side phonetic transliteration: the dictionary (base + community)
     lives only in Turso, never sent to the browser. The client sends what's being
     typed and gets back only the converted result."""
+    gate = tool_gate("phonetic")
+    if gate:
+        return gate
     if len(req.text) > 20000:
         raise HTTPException(status_code=400, detail="Text is too long.")
     if req.direction == "reverse":
@@ -562,6 +566,9 @@ async def phonetic_convert_words(req: PhoneticConvertWordsRequest, request: Requ
     instead of resending and reprocessing the whole phrase on every
     keystroke. Pairs with a client-side cache, so a request is only made for
     words not already converted this session."""
+    gate = tool_gate("phonetic")
+    if gate:
+        return gate
     if len(req.words) > 200:
         raise HTTPException(status_code=400, detail="Too many words in one request.")
     if sum(len(w) for w in req.words) > 2000:
@@ -674,6 +681,64 @@ async def admin_resolve_all_errors(tool: Optional[str] = None, x_admin_token: Op
     require_admin(x_admin_token)
     n = db.mark_all_errors_resolved(tool=tool)
     return JSONResponse(content={"success": True, "resolved": n})
+
+
+@app.get("/api/tools")
+async def public_list_tools():
+    """Public, unauthenticated: the homepage's tile content (name/tagline/
+    description/icon/enabled state) and every gated tool page's own
+    "is this tool switched off" banner check both read this - it's the
+    single source of truth for both, so a page's content and whether it's
+    paused can never show two different answers."""
+    tools = db.list_tools()
+    for t in tools:
+        t.pop("updated_at", None)
+    return JSONResponse(content={"success": True, "tools": tools})
+
+
+DEFAULT_TOOL_DISABLED_MESSAGE = "This tool is temporarily unavailable. Please check back soon."
+
+
+def tool_gate(slug: str):
+    """Call at the top of a gated API handler. Returns a 503 JSONResponse if
+    the tool is switched off in the admin dashboard, else None - the caller
+    returns the response as-is when it isn't None, continues otherwise.
+    Uses "detail" (not a bespoke key) because every tool page's existing
+    error handling already reads data.detail from a failed request (that's
+    what FastAPI's own HTTPException uses) - so the custom disabled reason
+    shows up in each page's existing error toast/message with no changes
+    needed there."""
+    info = db.get_tool_cached(slug)
+    if info is not None and not info["enabled"]:
+        return JSONResponse(status_code=503, content={
+            "success": False,
+            "error": "tool_disabled",
+            "detail": info.get("disabled_reason") or DEFAULT_TOOL_DISABLED_MESSAGE,
+        })
+    return None
+
+
+@app.get("/api/admin/tools")
+async def admin_list_tools(x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    return JSONResponse(content={"success": True, "tools": db.list_tools()})
+
+
+@app.post("/api/admin/tools/{slug}")
+async def admin_update_tool(slug: str, request: Request, x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    if db.get_tool(slug) is None:
+        raise HTTPException(status_code=404, detail="No such tool.")
+    body = await request.json()
+    fields = {}
+    for key in ("display_name", "tagline", "description", "icon", "enabled", "disabled_reason"):
+        if key in body:
+            fields[key] = body[key]
+    if not fields:
+        raise HTTPException(status_code=400, detail="No fields to update.")
+    if not db.update_tool(slug, fields):
+        raise HTTPException(status_code=400, detail="Update failed.")
+    return JSONResponse(content={"success": True, "tool": db.get_tool(slug)})
 
 
 @app.get("/api/admin/system-health")
@@ -1096,13 +1161,21 @@ async def convert_document(
     preset: str = Form("alkanz_normal"),
     custom_rules_json: Optional[str] = Form(None),
     blob_url: Optional[str] = Form(None),
-    blob_filename: Optional[str] = Form(None)
+    blob_filename: Optional[str] = Form(None),
+    source_tool: str = Form("converter"),
 ):
     """
     Deterministically converts uploaded document or text string using specified mapping rules.
     """
     from backend.doc_parser import extract_text_from_file, extract_structured_pdf, pdf_looks_scanned
     from backend.legacy_font_decoder import strip_low_confidence_markers
+    # Converter and Doubletap are two different public tools/pages but share
+    # this one engine - source_tool (sent by doubletap.js, defaults to
+    # "converter" for every other caller) says which one's on/off switch to
+    # check, so disabling one doesn't also quietly disable the other.
+    gate = tool_gate(source_tool if source_tool == "doubletap" else "converter")
+    if gate:
+        return gate
     try:
         raw_text = ""
         filename = "pasted_text.txt"
@@ -1244,6 +1317,9 @@ async def export_docx(req: ExportDocxRequest):
     """
     Generates downloadable Microsoft Word (.docx) document with native RTL formatting.
     """
+    gate = tool_gate(req.source_tool if req.source_tool == "doubletap" else "converter")
+    if gate:
+        return gate
     from backend import font_embedder
     from backend.docx_generator import generate_lsd_docx
     try:
@@ -1290,6 +1366,9 @@ async def export_docx_layout(req: ExportDocxLayoutRequest):
     sizes, bold headings, centering, spacing) as captured at conversion time.
     Independent of any manual edits made afterward in the plain text editor.
     """
+    gate = tool_gate("converter")
+    if gate:
+        return gate
     from backend import font_embedder
     from backend.docx_generator import generate_lsd_docx_structured
     try:
@@ -1344,6 +1423,9 @@ async def add_page_numbers(
     PPTX is not supported here -- see backend/paginator.py's module
     docstring for why (Vercel Lambda size limit).
     """
+    gate = tool_gate("pagination")
+    if gate:
+        return gate
     from backend.paginator import add_page_numbers_any, SUPPORTED_EXTENSIONS as PAGINATOR_EXTENSIONS
     try:
         filename = file.filename or "document"
@@ -1649,6 +1731,9 @@ async def awraq_convert(payload: AwraqConvertRequest, request: Request):
     to Blob storage first (bypassing the serverless function's request
     size limit) and only sends us the resulting blob URL.
     """
+    gate = tool_gate("awraq")
+    if gate:
+        return gate
     from backend.awraq_engine import generate_awraq_sets, MIN_PAGES_PER_SET, MAX_PAGES_PER_SET
     try:
         if not payload.blob_url:
@@ -1783,6 +1868,9 @@ async def add_page_numbers_from_blob(payload: PaginationFromBlobRequest, request
     reason: stamping a header/footer onto a file close to that limit would
     likely push the output over it too.
     """
+    gate = tool_gate("pagination")
+    if gate:
+        return gate
     from backend.paginator import add_page_numbers_any, SUPPORTED_EXTENSIONS as PAGINATOR_EXTENSIONS
     try:
         filename = payload.filename or "document"
@@ -1967,6 +2055,9 @@ async def office_convert_lsd(
       formats need no new heavy dependency, so there's no reason to leave
       them broken too.
     """
+    gate = tool_gate("office")
+    if gate:
+        return gate
     from backend.legacy_font_decoder import decode_pdf_with_legacy_fonts, strip_low_confidence_markers
     filename = file.filename or "upload"
     source_ext = _office_get_ext(filename)
@@ -2051,6 +2142,9 @@ async def office_convert(
 ):
     """Converts an uploaded file (PDF, or Word/Excel/PowerPoint) to the
     requested target format and returns it as a downloadable attachment."""
+    gate = tool_gate("office")
+    if gate:
+        return gate
     filename = file.filename or "upload"
     source_ext = _office_get_ext(filename)
     target_format = target_format.lower().strip()

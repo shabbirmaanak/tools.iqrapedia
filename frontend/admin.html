@@ -215,6 +215,11 @@ globalThis.tailwind.config = {
                         <span class="hidden lg:inline flex-1 text-left">Lisanly Words</span>
                         <span class="lg:hidden">Lisanly</span>
                     </button>
+                    <button data-tab="tools" class="nav-link flex-1 lg:flex-none lg:w-full flex flex-col lg:flex-row items-center gap-0.5 lg:gap-gutter-sm px-gutter-xs lg:px-gutter-md py-gutter-sm rounded-sm font-body text-label-sm lg:text-label-lg text-light-on-primary-container">
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">toggle_on</span>
+                        <span class="hidden lg:inline flex-1 text-left">Tools</span>
+                        <span class="lg:hidden">Tools</span>
+                    </button>
                 </nav>
 
                 <div class="hidden lg:block pt-gutter-md border-t border-light-primary-container w-full">
@@ -461,6 +466,15 @@ globalThis.tailwind.config = {
                     </div>
                 </div>
 
+                <div id="panel-tools" class="hidden flex-col gap-gutter-lg">
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+                        <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">toggle_on</span> Tool switches</h3>
+                        <p class="font-body text-label-sm text-light-on-surface-variant">Turning a tool off here shows "temporarily unavailable" on its own page and, for Converter, Double-Tap, Awraq, Pagination, Office and Phonetic, also turns off its API (Lisanly and Abjad are page-only for now). The homepage tile stays visible with a "Paused" badge and your reason, instead of disappearing.</p>
+                        <p id="tools-error-msg" class="hidden text-center font-body text-body-md text-light-error py-gutter-md"></p>
+                        <div id="tools-rows" class="flex flex-col gap-gutter-sm"></div>
+                    </div>
+                </div>
+
             </main>
         </div>
     </div>
@@ -566,6 +580,7 @@ globalThis.tailwind.config = {
         else if (activeTab === 'health') return loadToolHealth();
         else if (activeTab === 'upload') return loadUploadTargets();
         else if (activeTab === 'lisanly-words') return loadLisanlyWords();
+        else if (activeTab === 'tools') return loadTools();
         else return loadUsageStats();
     }
 
@@ -577,6 +592,7 @@ globalThis.tailwind.config = {
         health: { title: 'Tool Health', subtitle: 'Real-time errors and dependency status across every tool' },
         upload: { title: 'Upload Content', subtitle: "Add corrections straight into a tool's database" },
         'lisanly-words': { title: 'Lisanly Words', subtitle: "Which words Lisanly's checker flags most often" },
+        tools: { title: 'Tools', subtitle: 'Turn a tool off site-wide, edit its homepage listing, or set a custom "unavailable" message' },
     };
 
     const STATUS_OPTIONS_BY_TAB = {
@@ -593,10 +609,11 @@ globalThis.tailwind.config = {
     const panelHealth = document.getElementById('panel-health');
     const panelUpload = document.getElementById('panel-upload');
     const panelLisanlyWords = document.getElementById('panel-lisanly-words');
+    const panelTools = document.getElementById('panel-tools');
     const statusFilter = document.getElementById('status-filter');
     const overviewStrip = document.getElementById('overview-strip');
-    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords };
-    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words'];
+    const panelsByTab = { suggestions: panelSuggestions, handwriting: panelHandwriting, feedback: panelFeedback, usage: panelUsage, health: panelHealth, upload: panelUpload, 'lisanly-words': panelLisanlyWords, tools: panelTools };
+    const NO_STATUS_FILTER_TABS = ['usage', 'health', 'upload', 'lisanly-words', 'tools'];
 
     function activateTab(name) {
         activeTab = name;
@@ -1597,6 +1614,141 @@ globalThis.tailwind.config = {
 
     document.getElementById('lisanly-words-search').addEventListener('input', renderLisanlyWordsTable);
     document.getElementById('lisanly-words-type-filter').addEventListener('change', renderLisanlyWordsTable);
+
+    // Tools tab: on/off switches + editable homepage listing for each tool.
+    // toolsAll caches the last /api/admin/tools fetch so toggling the
+    // edit drawer open doesn't need a round trip, and renderToolsRows()
+    // preserves which row (if any) is expanded across a re-render.
+    let toolsAll = [];
+    let toolsEditingSlug = null;
+
+    async function loadTools() {
+        const rowsEl = document.getElementById('tools-rows');
+        const errorEl = document.getElementById('tools-error-msg');
+        errorEl.classList.add('hidden');
+        try {
+            const res = await adminFetch('/api/admin/tools');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Failed to load.');
+            toolsAll = data.tools || [];
+            renderToolsRows();
+        } catch (e) {
+            rowsEl.innerHTML = '';
+            errorEl.textContent = e.message || 'Could not load the tool list.';
+            errorEl.classList.remove('hidden');
+        }
+    }
+
+    function renderToolsRows() {
+        const rowsEl = document.getElementById('tools-rows');
+        rowsEl.innerHTML = toolsAll.map(t => {
+            const editing = t.slug === toolsEditingSlug;
+            return `
+            <div class="border border-light-outline-variant rounded-sm ${t.enabled ? '' : 'bg-light-error-container/20'}">
+                <div class="flex items-center gap-gutter-sm p-gutter-sm flex-wrap">
+                    <span class="material-symbols-outlined text-title-lg text-light-primary shrink-0" aria-hidden="true">${escapeHtml(t.icon)}</span>
+                    <div class="flex-1 min-w-[10rem]">
+                        <div class="font-body text-title-sm text-light-on-surface">${escapeHtml(t.display_name)}</div>
+                        <div class="font-mono text-mono-sm text-light-on-surface-variant">/${escapeHtml(t.slug)}</div>
+                    </div>
+                    <span class="font-body text-label-sm px-gutter-sm py-0.5 rounded-full ${t.enabled ? 'bg-light-secondary-container text-light-on-secondary-container' : 'bg-light-error-container text-light-on-error-container'}">${t.enabled ? 'Live' : 'Paused'}</span>
+                    <label class="inline-flex items-center gap-gutter-xs cursor-pointer select-none">
+                        <input type="checkbox" class="tool-enabled-toggle sr-only" data-slug="${escapeHtml(t.slug)}" ${t.enabled ? 'checked' : ''}>
+                        <span class="toggle-track relative inline-block w-10 h-6 rounded-full transition-colors ${t.enabled ? 'bg-light-primary' : 'bg-light-outline-variant'}">
+                            <span class="toggle-thumb absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${t.enabled ? 'translate-x-4' : ''}"></span>
+                        </span>
+                    </label>
+                    <button type="button" class="tool-edit-btn font-body text-label-lg text-light-primary px-gutter-sm py-gutter-xs" data-slug="${escapeHtml(t.slug)}">${editing ? 'Close' : 'Edit'}</button>
+                </div>
+                ${editing ? `
+                <div class="border-t border-light-outline-variant p-gutter-sm flex flex-col gap-gutter-sm">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                        <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Name on homepage
+                            <input type="text" class="tool-field-name rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md" value="${escapeHtml(t.display_name)}">
+                        </label>
+                        <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Tagline
+                            <input type="text" class="tool-field-tagline rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md" value="${escapeHtml(t.tagline)}">
+                        </label>
+                        <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Icon (Material Symbols name)
+                            <input type="text" class="tool-field-icon rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-body-md" value="${escapeHtml(t.icon)}">
+                        </label>
+                        <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Reason shown when paused
+                            <input type="text" class="tool-field-reason rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md" placeholder="Temporarily unavailable." value="${escapeHtml(t.disabled_reason || '')}">
+                        </label>
+                    </div>
+                    <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Description on homepage
+                        <textarea class="tool-field-desc rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md" rows="2">${escapeHtml(t.description)}</textarea>
+                    </label>
+                    <div class="flex items-center gap-gutter-sm">
+                        <button type="button" class="tool-save-btn bg-light-primary text-light-on-primary font-body text-label-lg px-gutter-md py-gutter-xs rounded-sm" data-slug="${escapeHtml(t.slug)}">Save</button>
+                        <span class="tool-save-msg font-body text-label-sm text-light-on-surface-variant"></span>
+                    </div>
+                </div>` : ''}
+            </div>`;
+        }).join('') || '<p class="font-body text-body-md text-light-on-surface-variant text-center py-gutter-md">No tools found.</p>';
+    }
+
+    document.getElementById('tools-rows').addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('.tool-edit-btn');
+        if (editBtn) {
+            toolsEditingSlug = toolsEditingSlug === editBtn.dataset.slug ? null : editBtn.dataset.slug;
+            renderToolsRows();
+            return;
+        }
+        const saveBtn = e.target.closest('.tool-save-btn');
+        if (saveBtn) {
+            const card = saveBtn.closest('div.border');
+            const slug = saveBtn.dataset.slug;
+            const msgEl = card.querySelector('.tool-save-msg');
+            const fields = {
+                display_name: card.querySelector('.tool-field-name').value.trim(),
+                tagline: card.querySelector('.tool-field-tagline').value.trim(),
+                icon: card.querySelector('.tool-field-icon').value.trim(),
+                description: card.querySelector('.tool-field-desc').value.trim(),
+                disabled_reason: card.querySelector('.tool-field-reason').value.trim() || null,
+            };
+            msgEl.textContent = 'Saving...';
+            try {
+                const res = await adminFetch(`/api/admin/tools/${slug}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(fields),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Save failed.');
+                toolsAll = toolsAll.map(t => t.slug === slug ? data.tool : t);
+                toolsEditingSlug = null;
+                renderToolsRows();
+            } catch (err) {
+                msgEl.textContent = err.message || 'Save failed.';
+            }
+        }
+    });
+
+    document.getElementById('tools-rows').addEventListener('change', async (e) => {
+        const toggle = e.target.closest('.tool-enabled-toggle');
+        if (!toggle) return;
+        const slug = toggle.dataset.slug;
+        const enabled = toggle.checked;
+        toggle.disabled = true;
+        try {
+            const res = await adminFetch(`/api/admin/tools/${slug}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Update failed.');
+            toolsAll = toolsAll.map(t => t.slug === slug ? data.tool : t);
+            if (enabled) toolsEditingSlug = null;
+            else toolsEditingSlug = slug; // open the drawer so a reason can be set right away
+            renderToolsRows();
+        } catch (err) {
+            toggle.checked = !enabled;
+            toggle.disabled = false;
+            alert(err.message || 'Could not update the tool.');
+        }
+    });
 
     // unit_label -> friendly text, for any tool whose actions breakdown
     // (see renderToolUsageCard) needs a nicer label than the raw value

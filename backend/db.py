@@ -221,7 +221,141 @@ def init_schema() -> bool:
             PRIMARY KEY (word, issue_type)
         )
     """)
+    client.execute("""
+        CREATE TABLE IF NOT EXISTS tools (
+            slug TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL,
+            tagline TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            icon TEXT NOT NULL DEFAULT 'build',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            disabled_reason TEXT,
+            updated_at TEXT NOT NULL
+        )
+    """)
+    _seed_default_tools(client)
     return True
+
+
+# The homepage's actual, current tile content (frontend/index.html) as of the
+# tool on/off + CRUD feature shipping - seeded once so nothing changes on the
+# public site the moment this table starts existing. Every admin edit after
+# that lives only in the DB; this dict is never read again once a row exists.
+_DEFAULT_TOOLS = [
+    ("awraq", "Awraq Booklet Converter", "RTL 2-up imposition \u00b7 A5 / A4", "auto_stories",
+     "Upload a long sermon PDF and split it into print-ready, right-to-left saddle-stitch booklet sets \u2014 download, print, fold, and staple."),
+    ("pagination", "Insert Page Numbers", "Word \u00b7 PDF \u00b7 Images", "format_list_numbered",
+     "Paginate a Word document, PDF, or image with Western, Eastern Arabic-Indic (\u0661\u0662\u0663), or Persian/Urdu digits in any font."),
+    ("converter", "Document & OCR Converter", "Alkanz / Kanzmarjan \u2192 Word", "document_scanner",
+     "Recover an editable Word file from a PDF and repair broken legacy Lisan al-Dawat font encodings using community-verified layouts."),
+    ("office", "PDF & Office Converter", "PDF \u00b7 DOCX \u00b7 XLSX \u00b7 PPTX", "swap_horiz",
+     "Switch between PDF and editable Word, Excel, or PowerPoint \u2014 with local OCR fallback for flattened scans."),
+    ("lisanly", "Lisanly", "Spell checker", "spellcheck",
+     "Spell checker for Lisan al-Dawat following house style. Catches misspellings and letter-form mismatches as you type."),
+    ("phonetic", "Phonetic Typing", "Bidirectional live", "translate",
+     "Type English phonetically \u2014 like a WhatsApp message \u2014 and see it turned into Lisan al-Dawat script live, in either direction."),
+    ("doubletap", "Double-Tap Letter Fix", "Unicode repair", "keyboard",
+     "Fix old text where a letter was pressed twice (\u0633\u0633, \u0643\u0643, \u062b\u062b) into the single Unicode character \u06af\u060c \u0679\u060c \u0686\u060c \u06ba\u060c \u06d2 or \u067e."),
+    ("abjad", "Abjad \u00b7 \u0627\u0628\u062c\u062f", "Abjad \u00b7 tarikh \u00b7 Arabic check", "calculate",
+     "Abjad (hisab al-jummal) calculator with a letter-by-letter breakdown, a tarikh chronogram maker, and a built-in Arabic grammar check. Nothing you type leaves this page."),
+]
+
+
+def _seed_default_tools(client) -> None:
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for slug, name, tagline, icon, desc in _DEFAULT_TOOLS:
+        client.execute(
+            "INSERT OR IGNORE INTO tools (slug, display_name, tagline, description, icon, enabled, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, 1, ?)",
+            [slug, name, tagline, desc, icon, now],
+        )
+
+
+def _tool_row_to_dict(row: Tuple) -> Dict[str, Any]:
+    slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at = row
+    return {
+        "slug": slug, "display_name": display_name, "tagline": tagline,
+        "description": description, "icon": icon, "enabled": bool(enabled),
+        "disabled_reason": disabled_reason, "updated_at": updated_at,
+    }
+
+
+def list_tools() -> List[Dict[str, Any]]:
+    client = _get_client()
+    if client is None:
+        return []
+    rs = client.execute(
+        "SELECT slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at "
+        "FROM tools ORDER BY slug"
+    )
+    return [_tool_row_to_dict(row) for row in rs.rows]
+
+
+def get_tool(slug: str) -> Optional[Dict[str, Any]]:
+    client = _get_client()
+    if client is None:
+        return None
+    rs = client.execute(
+        "SELECT slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at "
+        "FROM tools WHERE slug = ?",
+        [slug],
+    )
+    if not rs.rows:
+        return None
+    return _tool_row_to_dict(rs.rows[0])
+
+
+_TOOLS_UPDATABLE_FIELDS = ("display_name", "tagline", "description", "icon", "enabled", "disabled_reason")
+
+
+def update_tool(slug: str, fields: Dict[str, Any]) -> bool:
+    """Partial update - only keys in fields are changed. `enabled` may be a
+    bool or 0/1. Clears disabled_reason automatically when re-enabling,
+    since a stale reason from the last time it was off would be misleading."""
+    client = _get_client()
+    if client is None:
+        return False
+    sets, args = [], []
+    for key in _TOOLS_UPDATABLE_FIELDS:
+        if key not in fields:
+            continue
+        value = fields[key]
+        if key == "enabled":
+            value = 1 if value else 0
+        sets.append(f"{key} = ?")
+        args.append(value)
+    if "enabled" in fields and fields["enabled"] and "disabled_reason" not in fields:
+        sets.append("disabled_reason = ?")
+        args.append(None)
+    if not sets:
+        return False
+    sets.append("updated_at = ?")
+    args.append(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    args.append(slug)
+    rs = client.execute(f"UPDATE tools SET {', '.join(sets)} WHERE slug = ?", args)
+    _invalidate_tools_cache()
+    return (rs.affected_row_count or 0) > 0
+
+
+# Every gated page/API route checks a tool's enabled state - caching this
+# in memory avoids a Turso round trip on every single request. 20s is short
+# enough that a toggle in the admin dashboard takes effect almost
+# immediately, and is also cleared immediately on update_tool() above.
+_TOOLS_CACHE_TTL = 20
+_tools_cache: Dict[str, Any] = {"data": None, "ts": 0.0}
+
+
+def _invalidate_tools_cache() -> None:
+    _tools_cache["data"] = None
+    _tools_cache["ts"] = 0.0
+
+
+def get_tool_cached(slug: str) -> Optional[Dict[str, Any]]:
+    now = time.time()
+    if _tools_cache["data"] is None or (now - _tools_cache["ts"]) > _TOOLS_CACHE_TTL:
+        _tools_cache["data"] = {t["slug"]: t for t in list_tools()}
+        _tools_cache["ts"] = now
+    return _tools_cache["data"].get(slug)
 
 
 def add_suggestion(original_snippet: str, corrected_snippet: str, context: str = "", preset: str = "alkanz_normal") -> Optional[int]:
