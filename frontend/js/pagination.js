@@ -299,6 +299,7 @@ if (btnApply) {
                 await applyDirect(options);
             }
             resultBox.classList.remove('hidden');
+            resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
             console.error('Add page numbers error:', err);
             showStatus('Error inserting page numbers: ' + err.message, true);

@@ -295,6 +295,7 @@ convertBtn.addEventListener("click", async () => {
       downloadLink.download = preflight.filename;
       hideStatus();
       resultBox.classList.remove("hidden");
+      resultBox.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
@@ -342,6 +343,7 @@ convertBtn.addEventListener("click", async () => {
     downloadLink.download = outName;
     hideStatus();
     resultBox.classList.remove("hidden");
+    resultBox.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
     showStatus(e.message || "Conversion failed.", true);
   } finally {
