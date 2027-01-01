@@ -311,7 +311,12 @@ globalThis.tailwind.config = {
 
     <!-- Scripts -->
     <script type="module">
-        import { upload } from 'https://esm.sh/@vercel/blob@latest/client';
+        // Pinned to the exact version api/awraq-blob-auth.js runs server-side
+        // (package-lock.json resolves the server's ^2.9.0 to exactly 2.9.0).
+        // An unpinned @latest here silently drifted to a new major version
+        // (3.x) out of step with the server, which is the likely cause of
+        // uploads hanging at 0% with no error ever surfacing.
+        import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
         window.__awraqBlobUpload = upload;
     </script>
     <script>window.TOOL_SLUG = 'awraq';</script>

@@ -258,6 +258,8 @@ _DEFAULT_TOOLS = [
      "Fix old text where a letter was pressed twice (\u0633\u0633, \u0643\u0643, \u062b\u062b) into the single Unicode character \u06af\u060c \u0679\u060c \u0686\u060c \u06ba\u060c \u06d2 or \u067e."),
     ("abjad", "Abjad \u00b7 \u0627\u0628\u062c\u062f", "Abjad \u00b7 tarikh \u00b7 Arabic check", "calculate",
      "Abjad (hisab al-jummal) calculator with a letter-by-letter breakdown, a tarikh chronogram maker, and a built-in Arabic grammar check. Nothing you type leaves this page."),
+    ("chogadiya", "Chogadiya", "Planetary hours clock", "schedule",
+     "Shows the present Chogadiya (day and night planetary hour) for your place, and whether it is excellent, good, normal, or unfavourable \u2014 plus the full Sa'at list for any date."),
 ]
 
 
