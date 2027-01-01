@@ -668,7 +668,7 @@ const sample = () => ({ title: 'Sample map', theme: 'colorful', root: node('Your
   node('Displays', 'topic', [node('Play a map on a screen or TV'), node('It repeats and shows your latest changes')], { side: 1, ic: ['groups'] }),
   node('Learning', 'topic', [node('Flashcards and quizzes from any map'), node('Cover the boxes and test yourself')], { side: -1, ic: ['school'] }),
   node('Deeni tools', 'topic', [node('Insert exact ayat'), node('Keep the source with every quote')], { side: -1, ic: ['mosque'] }),
-  node('Try it now', 'amal', [node('Change any words here', 'amal'), node('Share it with a link', 'amal')], { side: -1 })]) });
+  node('Try it now', 'amal', [node('Change any words here', 'amal'), node('Download a copy', 'amal')], { side: -1 })]) });
 const ask = new URLSearchParams(location.search), hash = location.hash.slice(1), embed = ask.has('embed');
 new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w !== view.seen) { view.seen = w; if (mode === 'play') scene(); else fit(); } }).observe(view);
 (async () => {
