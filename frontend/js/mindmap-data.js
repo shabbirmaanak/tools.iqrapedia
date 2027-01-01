@@ -73,12 +73,14 @@ function cleanMap(m) {
     seen.add(id);
     const out = { id, t: String(n.t ?? '').slice(0, 20000), k: oneOf(n.k, MM.kinds, 'topic'), ch: [] };
     for (const [key, max] of [['src', 500], ['note', 20000]]) if (n[key]) out[key] = String(n[key]).slice(0, max);
-    for (const key of ['ok', 'done', 'c', 'lock', 'right']) if (n[key]) out[key] = 1;
+    for (const key of ['ok', 'done', 'c', 'lock', 'right', 'b', 'i', 'u']) if (n[key]) out[key] = 1;
     if (Number.isFinite(n.x) && Number.isFinite(n.y)) { out.x = Math.max(-1e5, Math.min(1e5, n.x)); out.y = Math.max(-1e5, Math.min(1e5, n.y)); }
     if (n.sh === 'zone') { out.w = Math.max(120, Math.min(6000, +n.w || 360)); out.h = Math.max(80, Math.min(6000, +n.h || 260)); if (n.rd) out.rd = 1; }
     if (n.chart && Array.isArray(n.chart.rows)) { const rows = n.chart.rows.filter(x => Array.isArray(x) && Number.isFinite(x[1])).slice(0, 24).map(x => [String(x[0]).slice(0, 40), x[1]]); if (rows.length) out.chart = { type: oneOf(n.chart.type, { bar: 1, line: 1, pie: 1 }, 'bar'), rows }; }
     if (n.side) out.side = n.side < 0 ? -1 : 1;
     if (n.col && Object.hasOwn(MM.colors, n.col)) out.col = n.col;
+    if (n.ff && Object.hasOwn(MM.fonts, n.ff)) out.ff = n.ff;
+    if (/^#[0-9a-f]{6}$/i.test(n.tc || '')) out.tc = n.tc.toLowerCase();
     if (n.sz && Object.hasOwn(MM.sizes, n.sz)) out.sz = n.sz;
     if (n.sh && Object.hasOwn(MM.shapes, n.sh)) out.sh = n.sh;
     if (Array.isArray(n.ic)) { const ic = n.ic.filter(i => MM.icons.includes(i)).slice(0, 5); if (ic.length) out.ic = ic; }

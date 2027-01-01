@@ -90,6 +90,8 @@ function show() {
     e.className = ['n', n.k, 'd' + Math.min(d, 2), n.sz && 'sz-' + n.sz, n.sh && 'sh-' + n.sh, n.id === sel && !mode && 'sel', n.done && 'done', shown && !shown.has(n.id) && 'hid', covered?.has(n.id) && 'cover', n.rd && 'rd', n.chart && 'chart'].filter(Boolean).join(' ');
     const c = MM.colors[n.col] || ['', '', '']; e.style.background = n.rd && c[0] ? c[0] + 'a0' : c[0]; e.style.borderColor = c[1]; e.style.color = c[2];
     for (const [k, v] of [['--main', tint], ['--deep', tint], ['--fill', c[0]], ['--rim', c[1]]]) v ? e.style.setProperty(k, v) : e.style.removeProperty(k);
+    text.style.fontFamily = n.ff ? MM.fonts[n.ff][1] : ''; text.style.fontWeight = n.b ? '700' : '';
+    text.style.fontStyle = n.i ? 'italic' : ''; text.style.textDecoration = n.u ? 'underline' : ''; text.style.color = n.tc || '';
     if (SHAPES[n.sh] && svg.firstChild.getAttribute('d') !== SHAPES[n.sh]) svg.firstChild.setAttribute('d', SHAPES[n.sh]);
     e.style.width = n.sh === 'zone' ? n.w + 'px' : ''; e.style.height = n.sh === 'zone' ? n.h + 'px' : '';
     if (editing !== n.id && text.textContent !== n.t) text.textContent = n.t;
@@ -407,13 +409,18 @@ function style() {
   const { n } = cur(), set = (key, v) => { change(() => v ? n[key] = v : delete n[key]); style(); };
   open(`<h2>Style</h2><label>Colour</label><div class="pick"><button data-c="" aria-pressed="${!n.col}">Theme colour</button>${Object.entries(MM.colors).map(([k, c]) => `<button class="sw" data-c="${k}" aria-label="${k}" aria-pressed="${n.col === k}" style="background:${c[0]}!important;border-color:${c[1]}!important;color:${c[2]}!important">ع</button>`).join('')}</div>
   <label>Icons, up to five</label><div class="pick">${MM.icons.map(i => `<button data-ic="${i}" aria-label="${i.replace(/_/g, ' ')}" aria-pressed="${!!n.ic?.includes(i)}">${icon(i)}</button>`).join('')}</div>
+  <label for="st-ff">Font</label><select id="st-ff"><option value="">Map default (${MM.fonts[map.font][0]})</option>${options(MM.fonts, n.ff || '')}</select>
+  <label>Bold, italic, underline, colour</label><div class="pick"><button data-fb aria-pressed="${!!n.b}" aria-label="Bold"><b>B</b></button><button data-fi aria-pressed="${!!n.i}" aria-label="Italic"><i>I</i></button><button data-fu aria-pressed="${!!n.u}" aria-label="Underline"><u>U</u></button><input type="color" id="st-tc" aria-label="Text colour" value="${n.tc || '#000000'}">${n.tc ? '<button id="st-tc-x">Map colour</button>' : ''}</div>
   <label>Text size</label><div class="pick">${Object.entries(MM.sizes).map(([k, v]) => `<button data-sz="${k}" aria-pressed="${(n.sz || '') === k}">${v}</button>`).join('')}</div>
   <label>Shape</label><div class="pick">${Object.entries(MM.shapes).filter(([k]) => n.sh === 'zone' ? k === 'zone' : k !== 'zone').map(([k, v]) => `<button data-sh="${k}" aria-pressed="${(n.sh || '') === k}">${v}</button>`).join('')}</div>
   ${row('Done', '<button id="s-pic">' + (n.img ? 'Change picture' : 'Add a picture') + '</button>' + (n.img ? '<button id="s-nopic">Remove picture</button>' : '') + '<button id="s-all">Use this style on its branches</button>')}`);
   each('[data-c]', b => set('col', b.dataset.c)); each('[data-sz]', b => set('sz', b.dataset.sz)); each('[data-sh]', b => set('sh', b.dataset.sh));
   each('[data-ic]', b => { const i = b.dataset.ic, now = n.ic || [], next = now.includes(i) ? now.filter(x => x !== i) : [...now, i].slice(-5); set('ic', next.length ? next : 0); });
+  $('st-ff').onchange = e => set('ff', e.target.value);
+  each('[data-fb]', () => set('b', n.b ? 0 : 1)); each('[data-fi]', () => set('i', n.i ? 0 : 1)); each('[data-fu]', () => set('u', n.u ? 0 : 1));
+  $('st-tc').onchange = e => set('tc', e.target.value); if ($('st-tc-x')) $('st-tc-x').onclick = () => set('tc', 0);
   $('s-pic').onclick = () => { dlg.close(); $('pic').click(); }; if ($('s-nopic')) $('s-nopic').onclick = () => set('img', 0);
-  $('s-all').onclick = () => { change(() => walk(n, x => { for (const k of ['col', 'sz', 'sh']) n[k] ? x[k] = n[k] : delete x[k]; })); dlg.close(); };
+  $('s-all').onclick = () => { change(() => walk(n, x => { for (const k of ['col', 'sz', 'sh', 'ff', 'b', 'i', 'u', 'tc']) n[k] ? x[k] = n[k] : delete x[k]; })); dlg.close(); };
 }
 /* Pictures are shrunk here and kept inside the map, so a map stays one piece. */
 async function picture(file) {
@@ -557,9 +564,9 @@ async function png() {
   const lines = () => $('links').querySelectorAll('path').forEach(p => { const s = getComputedStyle(p), q = new Path2D(p.getAttribute('d')); g.setLineDash(s.strokeDasharray === 'none' ? [] : [7, 5]); if (s.fill !== 'none') { g.fillStyle = s.fill; g.fill(q); } if (s.stroke !== 'none') { g.strokeStyle = s.stroke; g.lineWidth = parseFloat(s.strokeWidth); g.stroke(q); } });
   /* Words are placed line by line where the page itself put them, which keeps Arabic joining and wrapping right. */
   const words = (x, box, p) => {
-    const s = getComputedStyle(x), T = x.firstChild; if (!T?.data) return; g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; g.fillStyle = s.color; const lines = [];
+    const s = getComputedStyle(x), T = x.firstChild; if (!T?.data) return; g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; g.fillStyle = s.color; const lines = [];
     for (const w of T.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(T, w.index); r.setEnd(T, w.index + w[0].length); const q = [...r.getClientRects()]; if (!q.length) continue; const y = (q[0].top + q[0].height / 2 - box.top) / vz, lo = Math.min(...q.map(o => o.left)), hi = Math.max(...q.map(o => o.right)), L = lines.at(-1); if (L && Math.abs(L.y - y) < 4) { L.t += ' ' + w[0]; L.lo = Math.min(L.lo, lo); L.hi = Math.max(L.hi, hi); } else lines.push({ y, t: w[0], lo, hi }); }
-    for (const L of lines) { const r = isRtl(L.t); g.direction = r ? 'rtl' : 'ltr'; g.textAlign = r ? 'right' : 'left'; const f = g.measureText('x'); g.fillText(L.t, p.x + ((r ? L.hi : L.lo) - box.left) / vz, p.y + L.y + (f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2); if (s.textDecorationLine === 'line-through') g.fillRect(p.x + (L.lo - box.left) / vz, p.y + L.y, (L.hi - L.lo) / vz, 1); }
+    for (const L of lines) { const r = isRtl(L.t); g.direction = r ? 'rtl' : 'ltr'; g.textAlign = r ? 'right' : 'left'; const f = g.measureText('x'); g.fillText(L.t, p.x + ((r ? L.hi : L.lo) - box.left) / vz, p.y + L.y + (f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2); if (s.textDecorationLine === 'line-through') g.fillRect(p.x + (L.lo - box.left) / vz, p.y + L.y, (L.hi - L.lo) / vz, 1); else if (s.textDecorationLine === 'underline') g.fillRect(p.x + (L.lo - box.left) / vz, p.y + L.y + f.fontBoundingBoxDescent, (L.hi - L.lo) / vz, 1); }
   };
   const flat = []; walk(map.root, n => flat.push(n)); flat.sort((a, b) => (b.sh === 'zone') - (a.sh === 'zone'));
   // Areas go behind the arrows, everything else in front.

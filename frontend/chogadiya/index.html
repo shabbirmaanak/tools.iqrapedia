@@ -25,6 +25,8 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--soft);bac
 #hero header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #hero h1{font-size:24px}#hero header button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hero button{background:rgba(0,0,0,.22);border:0;color:#fff}
+#hero .back-link{background:rgba(0,0,0,.22);color:#fff;text-decoration:none;border-radius:10px;padding:8px 16px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.band .back-link{display:inline-flex;align-items:center;margin-bottom:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:600}
 #note{padding-top:8px}
 #hero .cols{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;gap:16px;text-align:center}
 #name{font-size:clamp(24px,3vw,34px)}#eff{font-size:clamp(38px,5.4vw,68px)}
@@ -67,13 +69,14 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-
 li time{min-width:4.6em}</style></head><body>
 <main id="main">
 <section id="hero" class="N" data-v="clock">
- <header><h1>Chogadiya</h1><button id="loc" aria-haspopup="dialog">Choose city</button></header><p id="note" role="status" hidden></p>
+ <header><a href="/" class="back-link" aria-label="Back to Tools">&larr; Tools</a><h1>Chogadiya</h1><button id="loc" aria-haspopup="dialog">Choose city</button></header><p id="note" role="status" hidden></p>
  <div class="cols">
   <div id="clock"><svg id="dial" viewBox="0 0 600 600" role="img" aria-label="Analog clock"><g id="ring"></g><g id="center"></g><g id="marks"></g><g id="nums"></g><g id="hands"></g></svg></div>
   <div><p id="eff" class="big"></p><p id="name" class="big"></p><p id="until"></p></div>
  </div>
 </section>
 <section class="band" data-v="saat" hidden>
+ <a href="/" class="back-link" aria-label="Back to Tools">&larr; Tools</a>
  <div class="nav"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date"><button id="nxt" aria-label="Next day">›</button></div>
  <h2>Day</h2><p class="sub" id="dinfo"></p><ol id="day"></ol>
  <h2>Night</h2><p class="sub" id="ninfo"></p><ol id="night"></ol>

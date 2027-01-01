@@ -378,6 +378,7 @@
 
         updateSelectionUI();
         resultsSection.classList.remove('hidden');
+        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     convertBtn.addEventListener('click', async () => {

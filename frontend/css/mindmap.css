@@ -149,6 +149,7 @@ textarea { min-height: 110px; resize: vertical; }
 .pick button { border: 1.5px solid var(--edge); min-width: 44px; padding: 0 10px; display: grid; place-items: center; }
 .pick .sw { width: 44px; border: 3px solid; font: 700 18px Amiri; }
 .pick .sw[aria-pressed=true] { outline: 3px solid var(--gilt); outline-offset: 2px; }
+.pick input[type="color"] { width: 44px; height: 44px; padding: 3px; border: 1.5px solid var(--edge); border-radius: 8px; background: none; }
 .res { display: grid; gap: 8px; margin-top: 12px; }
 .res button { border: 1.5px solid var(--gilt); padding: 8px 14px; text-align: right; font: 20px/1.9 Amiri, serif; }
 .res small { display: block; font: 14px "PT Sans", sans-serif; color: var(--mute); text-align: left; }

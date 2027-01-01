@@ -335,12 +335,12 @@ globalThis.tailwind.config = {
                     <!-- Custom Text Pattern -->
                     <label class="flex flex-col gap-gutter-xs">
                         <span class="font-body text-label-lg text-light-on-surface">Text</span>
-                        <input type="text" id="pn-text" value="Page *page* of *pages*" class="w-full rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
-                        <span class="font-mono text-label-sm text-light-on-surface-variant">Use <code>*page*</code> and <code>*pages*</code> as placeholders.</span>
+                        <input type="text" id="pn-text" dir="auto" value="Page *page* of *pages*" class="w-full rounded-sm border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                        <span class="font-mono text-label-sm text-light-on-surface-variant">Use <code>*page*</code> and <code>*pages*</code> as placeholders. Writing in Arabic or Lisan al-Dawat? Start the text with your own script (not the placeholder) so the box types right-to-left correctly.</span>
                     </label>
 
                     <!-- Preview -->
-                    <div id="pn-preview" class="font-body text-body-md text-light-on-surface-variant bg-light-surface-container-low border border-light-outline-variant rounded-sm px-gutter-md py-gutter-sm">Preview: Page 1 of 1</div>
+                    <div id="pn-preview" dir="auto" class="font-body text-body-md text-light-on-surface-variant bg-light-surface-container-low border border-light-outline-variant rounded-sm px-gutter-md py-gutter-sm">Preview: Page 1 of 1</div>
 
                     <!-- Skip first / Overwrite -->
                     <div class="flex items-center justify-between gap-gutter-md flex-wrap">
