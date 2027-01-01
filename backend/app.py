@@ -2182,6 +2182,16 @@ async def read_mindmap():
     return {"message": "Mind map page not found."}
 
 
+@app.get("/chogadiya")
+async def read_chogadiya():
+    # Dev-only route (local uvicorn): in production vercel.json routes
+    # /chogadiya straight to the static file.
+    chogadiya_file = os.path.join(frontend_dir, "chogadiya", "index.html")
+    if os.path.exists(chogadiya_file):
+        return FileResponse(chogadiya_file)
+    return {"message": "Chogadiya page not found."}
+
+
 @app.post("/api/lisanly/check")
 async def dev_lisanly_check(request: Request):
     # Dev-only route (local uvicorn): in production vercel.json routes
