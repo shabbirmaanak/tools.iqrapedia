@@ -229,6 +229,45 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// The conversion service runs on a free tier that spins down when idle. Its
+// first request after that has to cold-start it, which can take 30-60s, and
+// some mobile networks drop the connection before it wakes up rather than
+// waiting that long - the fetch then throws a generic network-level error
+// ("Failed to fetch") instead of a slow-but-successful response. Retry once
+// with a short pause and a clearer status message before giving up, since
+// that's usually enough for the cold start to finish.
+async function startConversionWithRetry(file, targetFormat) {
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("target_format", targetFormat);
+
+    let startRes;
+    try {
+      startRes = await fetch(`${CONVERTER_BASE_URL}/api/convert/start`, {
+        method: "POST",
+        body: formData,
+      });
+    } catch (networkErr) {
+      if (attempt === maxAttempts) {
+        throw new Error("Couldn't reach the conversion service. Please check your connection and try again.");
+      }
+      showStatus("Waking up the conversion service... this can take a moment, please wait.", false, true);
+      await sleep(5000);
+      continue;
+    }
+
+    if (!startRes.ok) {
+      const errData = await startRes.json().catch(() => ({ detail: "Conversion failed to start." }));
+      throw new Error(errData.detail || "Conversion failed to start.");
+    }
+
+    return await startRes.json();
+  }
+}
+
 async function pollUntilDone(jobId) {
   const startedAt = Date.now();
   let consecutiveFailures = 0;
@@ -305,21 +344,7 @@ convertBtn.addEventListener("click", async () => {
 
     showStatus(`Uploading ${currentFile.name}...`, false, true);
 
-    const formData = new FormData();
-    formData.append("file", currentFile);
-    formData.append("target_format", targetFormat);
-
-    const startRes = await fetch(`${CONVERTER_BASE_URL}/api/convert/start`, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (!startRes.ok) {
-      const errData = await startRes.json().catch(() => ({ detail: "Conversion failed to start." }));
-      throw new Error(errData.detail || "Conversion failed to start.");
-    }
-
-    const { job_id: jobId } = await startRes.json();
+    const { job_id: jobId } = await startConversionWithRetry(currentFile, targetFormat);
 
     showStatus(`Converting ${currentFile.name} to ${FORMAT_LABELS[targetFormat] || targetFormat}...`, false, true);
     await pollUntilDone(jobId);
