@@ -48,9 +48,9 @@ const prune = () => { const ids = new Set(); walk(map.root, n => ids.add(n.id));
 function rewind(from, to) { stop(); if (!from.length || !canEdit()) return; to.push(JSON.stringify(map)); map = JSON.parse(from.pop()); cur(); show(); save(); }
 async function openMap(mapId, edit) {
   try { const got = await Store.open(mapId, edit); use(got.data, mapId, got.role); if (got.offline) say('No internet. This is the copy kept in this browser.'); return true; }
-  catch (e) { say(e.message); return false; }
+  catch (e) { home(); say(e.message); return false; }
 }
-function begin(m) { enter(); use(m, null, 'owner'); save(); address(); }
+function begin(m) { try { enter(); use(m, null, 'owner'); save(); address(); } catch { home(); say('Could not open that map. Please try again.'); } }
 /* The front page and the editor share one page, so the phone's Back button goes from a map to the front page. */
 const enter = () => { if (Home.open) { history.pushState({ ed: 1 }, '', location.pathname); Home.hide(); } };
 function home() { stop(); if (mode) leave(); if (dlg.open) dlg.close(); if (!$('show').hidden) presentEnd(); Store.flush(); if (history.state?.ed) history.pushState(null, '', location.pathname); document.title = pageTitle; Home.show(sample(), !!id); }
@@ -467,7 +467,7 @@ const bare = s => String(s || '').toLowerCase().replace(/[\u0610-\u061a\u0640\u0
 async function ayah() {
   open(`<h2>Insert an ayah</h2><p>Choose the surah and ayah, or search a few Arabic words. The text goes in exactly and cannot be edited by mistake.</p>
   <label for="q-s">Surah</label><select id="q-s"><option>Loading</option></select><label for="q-a">Ayah, or a range such as 1-5</label><input type="text" id="q-a" autocomplete="off">${row('Cancel', '<button class="p" id="q-go" disabled>Show ayah</button>')}
-  <label for="q-t">Search words</label><input type="search" id="q-t" dir="rtl" lang="ar"><div class="res" id="q-r"></div><p><small>Quran text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a>, Simple 1.1, unchanged.</small></p>`);
+  <label for="q-t">Search words</label><input type="search" id="q-t" dir="rtl" lang="ar"><div class="res" id="q-r"></div><p><small>Quran text, Simple 1.1, unchanged.</small></p>`);
   try { if (!quran) { const r = await fetch('/static/data/quran.json'); if (!r.ok) throw 0; const q = await r.json(), s = q.suras.map(name => ({ name, ayat: [] })); q.ayat.forEach(a => s[a[0] - 1].ayat.push(a[2])); quran = s; } } catch { if ($('q-r')) $('q-r').textContent = 'The Quran text did not load. Check your connection and try again.'; return; }
   if (!$('q-s')) return; $('q-s').innerHTML = quran.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s.name)}</option>`).join(''); $('q-go').disabled = false;
   const make = (s, a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(`${quran[s].ayat[i - 1]} ﴿${arDigits(i)}﴾`); return { t: o.join(' '), src: `${quran[s].name} ${s + 1}:${a}${b > a ? '-' + b : ''}` }; };
@@ -484,14 +484,16 @@ async function ayah() {
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 /* Opens a template. It is only saved once something is changed, so looking around leaves nothing behind. */
 function template(t) {
-  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); };
+  // enter() hides the dashboard before use() can fail, so a thrown error must
+  // send the person back there instead of leaving a blank, dead canvas.
+  const go = () => { try { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); } catch { home(); say('Could not open that. Please try again.'); } };
   t.deeni ? askView(go) : go();
 }
 // A one-time, hard-to-miss notice about where maps live (see the on-page
 // .notice box too) - shown once per browser, tracked in the same mm:pref
 // localStorage object as every other per-browser preference here.
 function disclaimer() {
-  open(`<h2>Please read before you start</h2><p>This tool has no account and no sign-in, and nothing you make is ever sent to our server.</p><ul class="notice-list"><li>Every map is kept only inside <b>this one browser</b>, on this one device.</li><li>Clearing this browser's history or site data, reinstalling it, or opening the tool on a different browser or device will lose every map here for good.</li><li>There is no account and no backup on our end, so a lost map cannot be recovered.</li><li>If a map matters to you, download a copy from the menu regularly and keep it somewhere safe.</li></ul><div class="interest"><label for="w-email-d">Want maps saved to an account one day, instead of only this browser? Leave your email and we'll let you know if that's ever built.</label><input type="email" id="w-email-d" placeholder="you@example.com" aria-label="Email address"><button id="w-go-d">Notify me</button></div>${row('I understand')}`);
+  open(`<h2>Please read before you start</h2><p>This tool has no account and no sign-in, and nothing you make is ever sent to our server.</p><ul class="notice-list"><li>Every map is kept only inside <b>this one browser</b>, on this one device.</li><li>Clearing this browser's history or site data, reinstalling it, or opening the tool on a different browser or device will lose every map here for good.</li><li>There is no account and no backup on our end, so a lost map cannot be recovered.</li><li>If a map matters to you, download a copy from the menu regularly and keep it somewhere safe.</li></ul><div class="interest-box"><p class="kicker">Optional - does not close this notice</p><div class="interest"><label for="w-email-d">Want maps saved to an account one day, instead of only this browser? Leave your email and we'll let you know if that's ever built.</label><input type="email" id="w-email-d" placeholder="you@example.com" aria-label="Email address"><button id="w-go-d">Notify me</button></div></div><div class="row final"><button data-x class="p">I understand, continue</button></div>`);
   $('w-go-d').onclick = () => interestSubmit($('w-email-d'), $('w-go-d'));
 }
 // Reusable email-capture dialog for the "let me know about per-user saving"
@@ -713,6 +715,13 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
     async copy(i) { try { const d = (await Store.open(i)).data; d.title = `${d.title} (copy)`.slice(0, 120); begin(d); } catch (e) { say(e.message); } },
   });
   if ($('h-interest')) $('h-interest').onclick = interestSignup;
+  if ($('t-go')) {
+    const tGo = $('t-go'), tMenu = $('t-menu');
+    const closeTools = () => { tMenu.hidden = true; tGo.setAttribute('aria-expanded', 'false'); };
+    tGo.onclick = e => { e.stopPropagation(); const open = tMenu.hidden; if (open) { tMenu.hidden = false; tGo.setAttribute('aria-expanded', 'true'); } else closeTools(); };
+    document.addEventListener('click', e => { if (!tMenu.hidden && !tMenu.contains(e.target) && e.target !== tGo) closeTools(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTools(); });
+  }
   if (!pref.seenWarn && !embed) { pref.seenWarn = 1; savePref(); disclaimer(); }
   const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); if (!(Store.who && Store.isLocal(wanted))) say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
   addEventListener('popstate', async () => { const m = new URLSearchParams(location.search).get('m'); if (dlg.open) dlg.close(); if (m && history.state?.ed) { Home.hide(); if (m !== id) await openMap(m); else show(); } else home(); });
