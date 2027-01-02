@@ -192,6 +192,48 @@ globalThis.tailwind.config = {
           </div>
         </div>
       </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-light-secondary text-title-lg" aria-hidden="true">rocket_launch</span>
+          <h2 class="font-headline text-headline-md text-light-on-surface">Just launched</h2>
+        </div>
+        <div id="new-tools-strip" class="flex sm:grid sm:grid-cols-3 gap-gutter-md overflow-x-auto sm:overflow-visible pb-gutter-xs sm:pb-0 -mx-gutter-md px-gutter-md sm:mx-0 sm:px-0 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <a href="/chogadiya" class="snap-start shrink-0 w-60 sm:w-auto sm:shrink bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs sm:gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-sm bg-light-surface-variant text-light-primary shrink-0">
+                <span class="material-symbols-outlined text-title-md sm:text-title-lg" aria-hidden="true">schedule</span>
+              </span>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-label-sm shrink-0">New</span>
+            </div>
+            <h3 class="font-body text-title-md sm:text-title-lg text-light-on-surface">Chogadiya</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant">Planetary hours clock</p>
+            <p class="hidden sm:block font-body text-body-md text-light-on-surface-variant">Shows the present Chogadiya for your place and whether it is excellent, good, normal, or unfavourable.</p>
+          </a>
+          <a href="/abjad" class="snap-start shrink-0 w-60 sm:w-auto sm:shrink bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs sm:gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
+                <span class="material-symbols-outlined text-title-md sm:text-title-lg" aria-hidden="true">calculate</span>
+              </span>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-label-sm shrink-0">New</span>
+            </div>
+            <h3 class="font-body text-title-md sm:text-title-lg text-light-on-surface">Abjad &middot; ابجد</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant">Abjad &amp; tarikh calculator</p>
+            <p class="hidden sm:block font-body text-body-md text-light-on-surface-variant">Letter-by-letter abjad breakdown, a tarikh chronogram maker, and a built-in Arabic grammar check.</p>
+          </a>
+          <a href="/mindmap" class="snap-start shrink-0 w-60 sm:w-auto sm:shrink bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs sm:gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
+                <span class="material-symbols-outlined text-title-md sm:text-title-lg" aria-hidden="true">account_tree</span>
+              </span>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-label-sm shrink-0">New</span>
+            </div>
+            <h3 class="font-body text-title-md sm:text-title-lg text-light-on-surface">Mind Maps &amp; Workflows</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant">Diagrams, flashcards &amp; quizzes</p>
+            <p class="hidden sm:block font-body text-body-md text-light-on-surface-variant">Make mind maps and workflows in English, Arabic, Lisan al-Dawat or Urdu — nothing leaves your browser.</p>
+          </a>
+        </div>
+      </div>
     </section>
 
     <!-- Track 1: Documents & Print -->
@@ -612,6 +654,50 @@ globalThis.tailwind.config = {
           writeTrack.hidden = filter === 'documents';
         });
       });
+    })();
+  </script>
+
+  <!-- Auto-scroll the "Just launched" strip on mobile, so new tools are seen
+       without the visitor having to swipe. Pauses on the visitor's own touch
+       and resumes a few seconds later, from wherever they left it. -->
+  <script>
+    (function () {
+      const track = document.getElementById('new-tools-strip');
+      if (!track) return;
+      const cards = Array.from(track.children);
+      if (cards.length < 2) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      let paused = false;
+      let resumeTimer = null;
+
+      function isScrollable() {
+        return track.scrollWidth > track.clientWidth + 4;
+      }
+
+      function currentIndex() {
+        let best = 0, bestDist = Infinity;
+        cards.forEach(function (card, i) {
+          const dist = Math.abs(card.offsetLeft - track.scrollLeft);
+          if (dist < bestDist) { bestDist = dist; best = i; }
+        });
+        return best;
+      }
+
+      function pauseThenResume() {
+        paused = true;
+        clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(function () { paused = false; }, 4500);
+      }
+
+      track.addEventListener('pointerdown', pauseThenResume, { passive: true });
+      track.addEventListener('touchstart', pauseThenResume, { passive: true });
+
+      setInterval(function () {
+        if (paused || !isScrollable()) return;
+        const next = (currentIndex() + 1) % cards.length;
+        track.scrollTo({ left: cards[next].offsetLeft, behavior: 'smooth' });
+      }, 3200);
     })();
   </script>
 
