@@ -127,7 +127,7 @@ globalThis.tailwind.config = {
         <a href="/converter" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Converter</a>
         <a href="/office" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Office</a>
         <a href="/abjad" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Abjad</a>
-                <a href="/mindmap" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Mind Map</a>
+        <a href="/mindmap" class="px-gutter-xs py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg whitespace-nowrap transition-colors duration-state-change">Mind Map</a>
       </nav>
 
       <div class="flex items-center gap-gutter-xs shrink-0">
@@ -150,7 +150,7 @@ globalThis.tailwind.config = {
       <a href="/converter" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Converter</a>
       <a href="/office" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Office</a>
       <a href="/abjad" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Abjad</a>
-            <a href="/mindmap" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Mind Map</a>
+      <a href="/mindmap" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:bg-light-surface-container font-body text-label-lg">Mind Map</a>
     </nav>
   </header>
 
@@ -306,7 +306,7 @@ globalThis.tailwind.config = {
           <span class="material-symbols-outlined text-light-secondary text-title-lg" aria-hidden="true">edit_note</span>
           <h2 class="font-headline text-headline-md text-light-on-surface">Writing &amp; Script</h2>
         </div>
-        <span class="font-mono text-mono-md text-light-on-surface-variant">5 tools</span>
+        <span class="font-mono text-mono-md text-light-on-surface-variant">6 tools</span>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
@@ -402,6 +402,29 @@ globalThis.tailwind.config = {
           <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
 
+        <a href="/mindmap" data-tool="mindmap" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">account_tree</span>
+              </span>
+              <div>
+                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Mind Maps and Workflows</h3>
+                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Create &middot; save &middot; share</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
+          </header>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
+            Make mind maps, workflows, displays for a screen, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link.
+          </p>
+          <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
+            <span class="font-mono text-mono-md text-light-on-surface-variant">/mindmap</span>
+          </footer>
+          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
+        </a>
+
         <a href="/chogadiya" data-tool="chogadiya" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
           <header class="flex items-start justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
@@ -421,29 +444,6 @@ globalThis.tailwind.config = {
           <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
             <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
             <span class="font-mono text-mono-md text-light-on-surface-variant">/chogadiya</span>
-          </footer>
-          <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
-        </a>
-
-        <a href="/mindmap" data-tool="mindmap" class="group h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
-          <header class="flex items-start justify-between gap-gutter-sm">
-            <div class="flex items-center gap-gutter-sm">
-              <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true" data-field="icon">account_tree</span>
-              </span>
-              <div>
-                <h3 class="font-body text-title-lg text-light-on-surface" data-field="name">Mind Maps &amp; Workflows</h3>
-                <p class="font-mono text-mono-md text-light-on-surface-variant" data-field="tagline">Free &middot; nothing leaves your browser</p>
-              </div>
-            </div>
-            <span class="material-symbols-outlined text-light-on-surface-variant group-hover:text-light-primary transition-colors duration-state-change" aria-hidden="true">arrow_forward</span>
-          </header>
-          <p class="font-body text-body-md text-light-on-surface-variant" data-field="desc">
-            Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Nothing you make is sent anywhere — every map stays only in this browser.
-          </p>
-          <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
-            <span class="font-body text-label-sm text-light-primary" data-field="badge">Live &middot; Open tool</span>
-            <span class="font-mono text-mono-md text-light-on-surface-variant">/mindmap</span>
           </footer>
           <p data-field="reason" class="hidden font-body text-label-sm text-light-on-surface-variant"></p>
         </a>
@@ -540,6 +540,7 @@ globalThis.tailwind.config = {
               <option value="phonetic">Phonetic Typing</option>
               <option value="lisanly">Lisanly</option>
               <option value="abjad">Abjad Calculator</option>
+              <option value="mindmap">Mind Map</option>
               <option value="lisanflow">LisanFlow (speech-to-text, in development)</option>
               <option value="general">General feedback / whole website</option>
               <option value="new_idea">A new tool idea</option>

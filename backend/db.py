@@ -267,8 +267,8 @@ _DEFAULT_TOOLS = [
      "Abjad (hisab al-jummal) calculator with a letter-by-letter breakdown, a tarikh chronogram maker, and a built-in Arabic grammar check. Nothing you type leaves this page."),
     ("chogadiya", "Chogadiya", "Planetary hours clock", "schedule",
      "Shows the present Chogadiya (day and night planetary hour) for your place, and whether it is excellent, good, normal, or unfavourable \u2014 plus the full Sa'at list for any date."),
-    ("mindmap", "Mind Maps & Workflows", "Free \u00b7 nothing leaves your browser", "account_tree",
-     "Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Nothing you make is sent anywhere \u2014 every map stays only in this browser."),
+    ("mindmap", "Mind Maps & Workflows", "Free \u00b7 start without signing in", "account_tree",
+     "Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Maps stay in this browser until you sign in to keep them on your other devices."),
 ]
 
 

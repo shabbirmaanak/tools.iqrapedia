@@ -48,7 +48,7 @@ const prune = () => { const ids = new Set(); walk(map.root, n => ids.add(n.id));
 function rewind(from, to) { stop(); if (!from.length || !canEdit()) return; to.push(JSON.stringify(map)); map = JSON.parse(from.pop()); cur(); show(); save(); }
 async function openMap(mapId, edit) {
   try { const got = await Store.open(mapId, edit); use(got.data, mapId, got.role); if (got.offline) say('No internet. This is the copy kept in this browser.'); return true; }
-  catch (e) { home(); say(e.message); return false; }
+  catch (e) { if (!embed) home(); say(e.message); return false; }
 }
 function begin(m) { try { enter(); use(m, null, 'owner'); save(); address(); } catch { home(); say('Could not open that map. Please try again.'); } }
 /* The front page and the editor share one page, so the phone's Back button goes from a map to the front page. */
@@ -467,7 +467,7 @@ const bare = s => String(s || '').toLowerCase().replace(/[\u0610-\u061a\u0640\u0
 async function ayah() {
   open(`<h2>Insert an ayah</h2><p>Choose the surah and ayah, or search a few Arabic words. The text goes in exactly and cannot be edited by mistake.</p>
   <label for="q-s">Surah</label><select id="q-s"><option>Loading</option></select><label for="q-a">Ayah, or a range such as 1-5</label><input type="text" id="q-a" autocomplete="off">${row('Cancel', '<button class="p" id="q-go" disabled>Show ayah</button>')}
-  <label for="q-t">Search words</label><input type="search" id="q-t" dir="rtl" lang="ar"><div class="res" id="q-r"></div><p><small>Quran text, Simple 1.1, unchanged.</small></p>`);
+  <label for="q-t">Search words</label><input type="search" id="q-t" dir="rtl" lang="ar"><div class="res" id="q-r"></div><p><small>Quran text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a>, Simple 1.1, unchanged.</small></p>`);
   try { if (!quran) { const r = await fetch('/static/data/quran.json'); if (!r.ok) throw 0; const q = await r.json(), s = q.suras.map(name => ({ name, ayat: [] })); q.ayat.forEach(a => s[a[0] - 1].ayat.push(a[2])); quran = s; } } catch { if ($('q-r')) $('q-r').textContent = 'The Quran text did not load. Check your connection and try again.'; return; }
   if (!$('q-s')) return; $('q-s').innerHTML = quran.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s.name)}</option>`).join(''); $('q-go').disabled = false;
   const make = (s, a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(`${quran[s].ayat[i - 1]} ﴿${arDigits(i)}﴾`); return { t: o.join(' '), src: `${quran[s].name} ${s + 1}:${a}${b > a ? '-' + b : ''}` }; };
@@ -489,30 +489,30 @@ function template(t) {
   const go = () => { try { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); } catch { home(); say('Could not open that. Please try again.'); } };
   t.deeni ? askView(go) : go();
 }
-// A one-time, hard-to-miss notice about where maps live (see the on-page
-// .notice box too) - shown once per browser, tracked in the same mm:pref
-// localStorage object as every other per-browser preference here.
-function disclaimer() {
-  open(`<h2>Please read before you start</h2><p>This tool has no account and no sign-in, and nothing you make is ever sent to our server.</p><ul class="notice-list"><li>Every map is kept only inside <b>this one browser</b>, on this one device.</li><li>Clearing this browser's history or site data, reinstalling it, or opening the tool on a different browser or device will lose every map here for good.</li><li>There is no account and no backup on our end, so a lost map cannot be recovered.</li><li>If a map matters to you, download a copy from the menu regularly and keep it somewhere safe.</li></ul><div class="interest-box"><p class="kicker">Optional - does not close this notice</p><div class="interest"><label for="w-email-d">Want maps saved to an account one day, instead of only this browser? Leave your email and we'll let you know if that's ever built.</label><input type="email" id="w-email-d" placeholder="you@example.com" aria-label="Email address"><button id="w-go-d">Notify me</button></div></div><div class="row final"><button data-x class="p">I understand, continue</button></div>`);
-  $('w-go-d').onclick = () => interestSubmit($('w-email-d'), $('w-go-d'));
-}
-// Reusable email-capture dialog for the "let me know about per-user saving"
-// ask on the home dashboard (see disclaimer() above for the one inside the
-// first-visit notice). Never tied to a person's maps or usage.
-function interestSignup() {
-  open(`<h2>Get notified</h2><p>Mind Map has no accounts today - every map stays only in this browser (see the notice on the home page). Want maps saved to an account one day instead? Leave your email and we'll let you know if that's ever built.</p><div class="interest"><input type="email" id="w-email" placeholder="you@example.com" aria-label="Email address"><button id="w-go">Notify me</button></div>${row('Close')}`);
-  $('w-go').onclick = () => interestSubmit($('w-email'), $('w-go'));
-}
-async function interestSubmit(inputEl, buttonEl) {
-  const email = inputEl.value.trim();
-  if (!email) return say('Please enter an email address.');
-  buttonEl.disabled = true;
-  try {
-    const r = await fetch('/api/mindmap/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.detail || 'Could not save that.');
-    inputEl.value = ''; inputEl.disabled = true; buttonEl.textContent = 'Thanks!';
-  } catch (e) { buttonEl.disabled = false; say(e.message); }
+const linkBox = (i, url, label) => `<label for="${i}">${label}</label><div class="link"><input type="text" id="${i}" readonly value="${esc(url)}"><button data-copy="${i}">Copy</button></div>`;
+const wireCopy = () => each('[data-copy]', b => { const f = $(b.dataset.copy); f.select(); navigator.clipboard.writeText(f.value).then(() => say('Copied.'), () => { document.execCommand('copy'); say('Copied.'); }); });
+async function share() {
+  stop();
+  if (role !== 'owner') { open(`<h2>Share</h2>${linkBox('l-v', location.origin + location.pathname + '?m=' + id, 'Link to this map')}<p>Only the owner can change who may open or edit it.</p>${row()}`); return wireCopy(); }
+  if (!id) save();
+  if (!Store.who) return Account.signIn('A map can be shared once it is in your account. The people you share it with do not need to sign in.', { share: id });
+  open('<h2>Share</h2><p>Saving your map first…</p>'); await Store.flush();
+  if (Store.isLocal(id)) { if (dlg.open) open(`<h2>Share</h2><p>The map is not saved to the site yet. Check your internet connection and try again.</p>${row()}`); return; }
+  const e = Store.index[id];
+  if (e.sharedKey === undefined) try { await Store.open(id); } catch {}
+  const draw = () => {
+    const x = Store.index[id], base = `${location.origin}${location.pathname}?m=${id}`;
+    open(`<h2>Share</h2><label class="c"><input type="checkbox" id="h-v" ${x.shared ? 'checked' : ''}><span><b>Anyone with the link can view</b><br>They cannot change it. They always see your latest version.</span></label>
+    ${x.shared ? `<label for="h-m">When someone opens it</label><select id="h-m"><option value="">Show it</option><option value="&play=1">Play it by itself, for a screen or TV</option><option value="&learn=1">Start with flashcards and quiz</option></select>` + linkBox('l-v', base, 'View link') + (navigator.share ? '<div class="row"><button id="h-s">Send by WhatsApp, email or another app</button></div>' : '') : ''}
+    <label class="c"><input type="checkbox" id="h-e" ${x.sharedKey ? 'checked' : ''}><span><b>Anyone with a second link can edit</b><br>For people you are working with. Turning it off stops that link.</span></label>
+    ${x.sharedKey ? linkBox('l-e', `${base}#e=${x.sharedKey}`, 'Edit link') : ''}
+    ${x.shared ? linkBox('l-i', `<iframe src="${base}&embed=1" width="100%" height="480" style="border:0" title="Mind map"></iframe>`, 'Show it inside a web page') : ''}${row('Done')}`);
+    wireCopy(); if ($('h-m')) $('h-m').onchange = ev => { $('l-v').value = base + ev.target.value; };
+    if ($('h-s')) $('h-s').onclick = () => navigator.share({ title: map.title, url: $('l-v').value }).catch(() => {});
+    const set = async (b, json) => { b.disabled = true; try { await Store.share(id, json); } catch (err) { say(err.message); } draw(); };
+    $('h-v').onchange = ev => set(ev.target, { shared: ev.target.checked }); $('h-e').onchange = ev => set(ev.target, { editing: ev.target.checked });
+  };
+  if (dlg.open) draw();
 }
 function search() {
   open(`<h2>Find in map</h2><input type="search" id="s-q" aria-label="Words to find" dir="auto"><div class="list" id="s-r" style="margin-top:12px"></div>${row()}`);
@@ -537,9 +537,9 @@ function deeniSettings() {
   const set = v => { pref.lenses = { ...pref.lenses, [viewKey()]: v }; savePref(); say('Saved in this browser.'); }; $('v-go').onclick = () => set($('v-b').value.trim()); $('v-r').onclick = () => { set(''); $('v-b').value = branches(); };
 }
 const KEYS = [['Tab', 'Add a branch or next step'], ['Enter', 'Add one beside it'], ['F2 or typing', 'Edit the words'], ['Shift + Enter', 'New line while editing'], ['Delete', 'Delete the branch'], ['Arrows', 'Move around the map'], ['Alt + Up or Down', 'Move the branch up or down'], ['Space', 'Close or open the branch'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + C, X, V, D', 'Copy, cut, paste, duplicate'], ['Ctrl + F', 'Find']];
-const help = () => { open(`<h2>Help</h2><p>Tap a branch to select it, tap twice to edit it. Drag it onto another branch to move it there. Drag the empty space to move the map, and pinch or scroll to zoom.</p><p>Your maps stay in this browser only and are never sent anywhere. Download a copy from the menu if you want to keep one or move it to another device.</p><h2>Keyboard</h2><div class="list">${KEYS.map(k => `<div style="justify-content:space-between"><span>${k[1]}</span><kbd>${k[0]}</kbd></div>`).join('')}</div>${row()}`); };
+const help = () => { open(`<h2>Help</h2><p>Tap a branch to select it, tap twice to edit it. Drag it onto another branch to move it there. Drag the empty space to move the map, and pinch or scroll to zoom.</p><p>${Store.who ? 'Your maps are saved to your account as you work, so they are on every device where you sign in.' : 'You are not signed in, so the maps you make stay in this browser. Sign in to have them on your other devices too.'}</p><h2>Keyboard</h2><div class="list">${KEYS.map(k => `<div style="justify-content:space-between"><span>${k[1]}</span><kbd>${k[0]}</kbd></div>`).join('')}</div>${row()}`); };
 function menu() {
-  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['home', 'My maps and templates', home], ['help', 'Help and shortcuts', help]]);
+  const [html, wire] = tiles([['slideshow', 'Present slides', present], ['smart_display', 'Play as a display', () => play()], ['school', 'Learn: cards and quiz', learn], ['format_list_bulleted', 'Outline', outlineView], ['search', 'Find', search], ...(canEdit() ? [['tune', 'Colours and layout', settings], ['mosque', 'Deeni tools', deeni], ...(isFlow() ? [['schema', 'Tidy up', tidyUp]] : []), ['history', 'Earlier versions', historyView]] : []), ...(isFlow() ? [] : [['unfold_less', 'Close all branches', () => foldAll(1)], ['unfold_more', 'Open all branches', () => foldAll(0)]]), ['upload_file', 'Import', importView], ['download', 'Download or print', exportView], ['home', 'My maps and templates', home], [Store.who ? 'account_circle' : 'login', Store.who ? 'My account' : 'Sign in', Account.panel], ['help', 'Help and shortcuts', help]]);
   open(`<h2>Menu</h2>${html}<p style="margin-top:16px"><a href="/">All Lisan al-Dawat tools</a></p>${row()}`); wire();
 }
 
@@ -671,7 +671,7 @@ function leave() {
 function modeKey(e) { awake(); if (e.key === 'Escape') leave(); else if (mode === 'play') { if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('y-p').click(); } else if (e.key === 'ArrowRight') $('y-n').click(); else if (e.key === 'ArrowLeft') $('y-b').click(); } }
 
 /* ---------- buttons, saving, start ---------- */
-$('b-maps').onclick = home; $('h-imp').onclick = importView; $('b-find').onclick = search; $('b-menu').onclick = menu;
+$('b-maps').onclick = home; $('h-acc').onclick = Account.panel; $('h-acc').lastElementChild.textContent = Store.who ? 'Account' : 'Sign in'; $('h-imp').onclick = importView; $('b-find').onclick = search; $('b-share').onclick = share; $('b-menu').onclick = menu;
 $('b-undo').onclick = () => rewind(undo, redo); $('b-redo').onclick = () => rewind(redo, undo);
 $('z-in').onclick = () => zoom(1.25); $('z-out').onclick = () => zoom(.8); $('z-fit').onclick = () => fit(true);
 $('title').onchange = e => change(() => map.title = e.target.value.trim() || 'Untitled map');
@@ -701,7 +701,7 @@ const sample = () => ({ title: 'Sample map', theme: 'colorful', root: node('Your
   node('Displays', 'topic', [node('Play a map on a screen or TV'), node('It repeats and shows your latest changes')], { side: 1, ic: ['groups'] }),
   node('Learning', 'topic', [node('Flashcards and quizzes from any map'), node('Cover the boxes and test yourself')], { side: -1, ic: ['school'] }),
   node('Deeni tools', 'topic', [node('Insert exact ayat'), node('Keep the source with every quote')], { side: -1, ic: ['mosque'] }),
-  node('Try it now', 'amal', [node('Change any words here', 'amal'), node('Download a copy', 'amal')], { side: -1 })]) });
+  node('Try it now', 'amal', [node('Change any words here', 'amal'), node('Share it with a link', 'amal')], { side: -1 })]) });
 const ask = new URLSearchParams(location.search), hash = location.hash.slice(1), embed = ask.has('embed');
 new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w !== view.seen) { view.seen = w; if (mode === 'play') scene(); else fit(); } }).observe(view);
 (async () => {
@@ -714,7 +714,6 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
     async open(i) { enter(); if (!await openMap(i)) home(); },
     async copy(i) { try { const d = (await Store.open(i)).data; d.title = `${d.title} (copy)`.slice(0, 120); begin(d); } catch (e) { say(e.message); } },
   });
-  if ($('h-interest')) $('h-interest').onclick = interestSignup;
   if ($('t-go')) {
     const tGo = $('t-go'), tMenu = $('t-menu');
     const closeTools = () => { tMenu.hidden = true; tGo.setAttribute('aria-expanded', 'false'); };
@@ -722,11 +721,12 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
     document.addEventListener('click', e => { if (!tMenu.hidden && !tMenu.contains(e.target) && e.target !== tGo) closeTools(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTools(); });
   }
-  if (!pref.seenWarn && !embed) { pref.seenWarn = 1; savePref(); disclaimer(); }
   const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); if (!(Store.who && Store.isLocal(wanted))) say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
   addEventListener('popstate', async () => { const m = new URLSearchParams(location.search).get('m'); if (dlg.open) dlg.close(); if (m && history.state?.ed) { Home.hide(); if (m !== id) await openMap(m); else show(); } else home(); });
+  Object.assign(Account.ui, { open, row, each, say, home, download: Files.download, async share(i) { enter(); if (await openMap(i)) share(); else home(); } });
   await start();
   if (wanted && id === wanted) { if (ask.has('play')) play(true); else if (ask.has('learn')) learn(); }
+  if (!embed && await Account.check()) Account.begin();
   Store.flush(); document.fonts.ready.then(() => { layout(); if (mode === 'play') scene(); else fit(); });
 })();
 })();

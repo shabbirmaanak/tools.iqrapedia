@@ -20,7 +20,7 @@ const Home = (() => {
 
   function mine() {
     const ids = Object.keys(Store.index).sort((a, b) => Store.index[b].at - Store.index[a].at), hit = ids.filter(i => !query || Store.index[i].title.toLowerCase().includes(query.toLowerCase()));
-    $('mine').hidden = !ids.length; box.classList.toggle('back', !!ids.length); $('m-here').hidden = !ids.some(i => Store.stays(i)); if (!ids.length) { $('m-list').innerHTML = '<p>You have no maps now.</p>'; $('m-all').hidden = true; return; }
+    const bin = Store.deleted.length; $('mine').hidden = !ids.length && !bin; box.classList.toggle('back', !!ids.length); $('m-here').hidden = !ids.some(i => Store.stays(i)); $('m-bin').hidden = !bin; $('m-bin').textContent = `Deleted maps (${bin})`; if (!ids.length) { $('m-list').innerHTML = '<p>You have no maps now.</p>'; $('m-all').hidden = true; return; }
     const all = $('mine').dataset.all || query, tag = (e, i) => [e.role === 'viewer' ? 'View only' : e.role === 'editor' ? 'Shared with you' : e.shared ? 'Shared by link' : '', when(e.at), Store.stays(i) ? 'on this device only' : e.dirty ? 'not sent yet' : ''].filter(Boolean).join(', ');
     $('m-list').innerHTML = (all ? hit : hit.slice(0, 4)).map(i => { const e = Store.index[i]; let pic = ''; try { const b = Store.body(i); if (b) pic = picture(cleanMap(b)); } catch {} const own = e.role === 'owner'; return `<div class="card own"><button data-o="${esc(i)}">${pic || `<span class="pic">${icon('account_tree')}</span>`}<b dir="auto">${esc(e.title)}</b><small>${tag(e, i)}</small></button><span class="acts"><button data-c="${esc(i)}" title="Make a copy" aria-label="Make a copy">${icon('content_copy')}</button><button data-d="${esc(i)}" title="${own ? 'Delete' : 'Remove from my list'}" aria-label="${own ? 'Delete' : 'Remove from my list'}">${icon('delete')}</button></span></div>`; }).join('') || '<p>None of your maps match these words.</p>';
     $('m-all').hidden = !!all || ids.length <= 4; $('m-all').textContent = `See all ${ids.length}`; $('m-all').onclick = () => { $('mine').dataset.all = 1; mine(); };
@@ -31,6 +31,12 @@ const Home = (() => {
 
   // Scrolled by hand: a # address would count as a Back step.
   box.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute('href').slice(1)).scrollIntoView(); });
+  $('m-sign').onclick = () => Account.signIn();
+  $('m-bin').onclick = () => {
+    const { ui } = Account, day = t => new Date((t + 30 * 86400) * 1000).toLocaleDateString([], { dateStyle: 'medium' });
+    ui.open(`<h2>Deleted maps</h2><p>You can bring a map back until the date beside it. Its share links stay off.</p><div class="list">${Store.deleted.map(m => `<div><span class="o"><b dir="auto">${esc(m.title)}</b><small>Kept until ${day(m.deleted_at)}</small></span><button data-back="${esc(m.id)}">Bring back</button></div>`).join('')}</div>${ui.row()}`);
+    ui.each('[data-back]', async b => { b.disabled = true; try { await Store.restore(b.dataset.back); await Store.list(); $('dlg').close(); on.say('The map is back.'); } catch (e) { on.say(e.message); b.disabled = false; } mine(); });
+  };
   let typing = 0;
   $('g-q').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { query = $('g-q').value.trim(); gallery(); mine(); }, 120); };
   $('h-map').onclick = () => on.make(Templates.get('blank-mind-map')); $('h-flow').onclick = () => on.make(Templates.get('blank-workflow'));

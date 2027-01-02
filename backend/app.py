@@ -35,12 +35,16 @@ from backend import db
 from backend import geoip
 from backend import phonetic_engine
 from backend import lisanly_db
+from backend import maps_accounts, maps_vault, mindmap
 
 app = FastAPI(
     title="Lisan al Dawat Alkanz Unicode Document Converter",
     description="Non-AI Deterministic Converter for Alkanz, Kanzmarjan, and Unicode Lisan al Dawat documents.",
     version="2.0.0"
 )
+
+app.include_router(maps_accounts.router)  # before the maps, whose addresses would match it
+app.include_router(mindmap.router)
 
 ADMIN_EMAIL = os.environ.get("LSD_ADMIN_EMAIL", "").strip().lower()
 ADMIN_PASSWORD_HASH = os.environ.get("LSD_ADMIN_PASSWORD_HASH", "")
@@ -119,6 +123,7 @@ _ERROR_TOOL_PATH_PREFIXES = [
     ("/api/add-page-numbers", "pagination"),
     ("/api/phonetic", "phonetic"),
     ("/api/lisanly", "lisanly"),
+    ("/api/mindmap", "mindmap"),
     ("/api/suggestions", "converter"),
     ("/api/rules/community", "converter"),
     ("/api/handwriting-samples", "converter"),
@@ -314,6 +319,16 @@ class ExportDocxLayoutRequest(BaseModel):
     layout_blocks: List[List[Dict[str, Any]]]
     font_name: str = "Amiri"
     font_size: int = 14
+
+
+def _describe_mindmap_caller(request: Request) -> Tuple[str, Dict[str, Any]]:
+    network = hmac.new(USAGE_SALT.encode("utf-8"), f"map:{_client_ip(request)}".encode("utf-8"), hashlib.sha256)
+    return network.hexdigest()[:16], {
+        "user_hash": _user_hash(request), "is_admin": _is_admin_device(request), **_geo_kwargs(request),
+    }
+
+
+maps_vault.describe_caller = _describe_mindmap_caller
 
 
 @app.get("/api/presets")

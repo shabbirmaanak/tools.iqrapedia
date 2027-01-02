@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mind Maps and Workflows — Lisan al-Dawat Tools</title>
-<meta name="description" content="Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Free, and nothing is sent to our server — every map stays only in your own browser.">
+<meta name="description" content="Make mind maps, workflows, screen displays, flashcards and quizzes in English, Arabic, Lisan al-Dawat or Urdu. Save as you work and share with a link. Free, and you can start without signing in.">
 <meta name="referrer" content="same-origin">
 <meta property="og:title" content="Mind Map — Lisan al-Dawat Tools">
-<meta property="og:description" content="Make mind maps, workflows and quizzes. Free, and nothing leaves your browser.">
+<meta property="og:description" content="Open this map, or make your own mind maps, workflows and quizzes.">
 <meta property="og:image" content="https://tools.iqrapedia.in/static/img/logo.png">
 <meta name="theme-color" content="#1D4D90">
 <link rel="icon" type="image/png" href="/static/img/logo.png">
@@ -26,6 +26,7 @@
   <button id="b-undo" title="Undo" aria-label="Undo"><i class="ms">undo</i></button>
   <button id="b-redo" title="Redo" aria-label="Redo"><i class="ms">redo</i></button>
   <button id="b-find" title="Find in map" aria-label="Find in map"><i class="ms">search</i></button>
+  <button id="b-share" class="gold" title="Share"><i class="ms">share</i><span>Share</span></button>
   <button id="b-menu" title="Menu" aria-label="Menu"><i class="ms">menu</i></button>
 </header>
 <section id="view" class="th" tabindex="0" aria-label="Mind map">
@@ -43,19 +44,17 @@
 <section id="show" hidden aria-label="Presentation"></section>
 <div id="play" role="toolbar" aria-label="Display controls" hidden></div>
 <main id="land" hidden>
-  <header class="top"><a href="/" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a><b>Mind Maps and Workflows</b><a href="#g">Templates</a><a href="#uses">What it does</a><div class="toolsnav"><button id="t-go" aria-haspopup="true" aria-expanded="false" aria-controls="t-menu" aria-label="Other tools"><i class="ms" aria-hidden="true">apps</i><span>Other tools</span></button><div id="t-menu" role="menu" hidden><a href="/" role="menuitem">All tools</a><a href="/awraq" role="menuitem">Awraq Booklet Converter</a><a href="/pagination" role="menuitem">Insert Page Numbers</a><a href="/doubletap" role="menuitem">Double-Tap Letter Fix</a><a href="/lisanly" role="menuitem">Lisanly Spell Checker</a><a href="/phonetic" role="menuitem">Phonetic Typing</a><a href="/converter" role="menuitem">Document &amp; OCR Converter</a><a href="/office" role="menuitem">PDF &amp; Office Converter</a><a href="/abjad" role="menuitem">Abjad Calculator</a><a href="/mindmap" role="menuitem" class="cur" aria-current="page">Mind Map</a></div></div></header>
+  <header class="top"><a href="/" title="All tools"><img src="/static/img/logo.png" alt="Lisan al-Dawat Tools"></a><b>Mind Maps and Workflows</b><a href="#g">Templates</a><a href="#uses">What it does</a><div class="toolsnav"><button id="t-go" aria-haspopup="true" aria-expanded="false" aria-controls="t-menu" aria-label="Other tools"><i class="ms" aria-hidden="true">apps</i><span>Other tools</span></button><div id="t-menu" role="menu" hidden><a href="/" role="menuitem">All tools</a><a href="/awraq" role="menuitem">Awraq Booklet Converter</a><a href="/pagination" role="menuitem">Insert Page Numbers</a><a href="/doubletap" role="menuitem">Double-Tap Letter Fix</a><a href="/lisanly" role="menuitem">Lisanly Spell Checker</a><a href="/phonetic" role="menuitem">Phonetic Typing</a><a href="/converter" role="menuitem">Document &amp; OCR Converter</a><a href="/office" role="menuitem">PDF &amp; Office Converter</a><a href="/abjad" role="menuitem">Abjad Calculator</a><a href="/mindmap" role="menuitem" class="cur" aria-current="page">Mind Map</a></div></div><button id="h-acc"><i class="ms" aria-hidden="true">account_circle</i><span>Sign in</span></button></header>
   <div class="hero">
     <div>
       <h1>Put your ideas on one page</h1>
       <p>Make mind maps, workflows, charts, notice boards and quizzes in English, Arabic, Lisan al-Dawat or Urdu.</p>
       <div class="start"><button class="p" id="h-map"><i class="ms">account_tree</i>New mind map</button><button id="h-flow"><i class="ms">schema</i>New workflow</button><button id="h-imp"><i class="ms">upload_file</i>Import</button></div>
-      <small>Free, and nothing is sent to our server.</small>
-      <p><button class="linklike" id="h-interest">Want maps saved to an account one day? Let us know</button></p>
+      <small>Free. Start without signing in. Sign in only to use your maps on another device or to share them.</small>
     </div>
     <div id="h-pic"></div>
   </div>
-  <div class="notice"><span class="icon"><i class="ms" aria-hidden="true">warning</i></span><div><strong>Please read: your maps are not backed up anywhere</strong><p>This tool has no account and no sign-in. Nothing you make is ever sent to our server — every map is kept only inside this one browser, on this one device. Clearing this browser's history or site data, reinstalling it, or opening the tool on a different browser or device will lose every map here for good, and there is no way for us to recover it. If a map matters to you, download a copy from the menu regularly and keep it somewhere safe.</p></div></div>
-  <section class="part" id="mine" hidden><div class="line"><h2>My maps</h2><button id="m-all"></button></div><p id="m-here" hidden>These maps are kept only in this browser and are never sent anywhere. Clearing your browser's data deletes them for good, and anyone who uses this browser can open them — download a copy from the menu if you want to keep one safe.</p><div class="cards" id="m-list"></div></section>
+  <section class="part" id="mine" hidden><div class="line"><h2>My maps</h2><button id="m-all"></button></div><p id="m-here" hidden>Maps marked “on this device only” are kept in this browser. Clearing it deletes them, and anyone who uses this browser can open them. <button id="m-sign">Sign in to keep them safe</button></p><div class="cards" id="m-list"></div><button id="m-bin" hidden></button></section>
   <section class="part" id="g">
     <h2>Start from a template</h2>
     <input type="search" id="g-q" placeholder="Search templates, such as timeline or budget" aria-label="Search templates and my maps">
@@ -64,13 +63,13 @@
   <section class="part" id="uses">
     <h2>What you can do with a map</h2>
     <div class="uses">
-      <div><i class="ms">lock</i><h3 style="margin:4px 0">Keep it private</h3><p>Nothing you make is sent to our server. It stays only in this browser, until you choose to download it.</p></div>
+      <div><i class="ms">share</i><h3 style="margin:4px 0">Share it</h3><p>Send a link to view, or a second link to edit. You can turn either off.</p></div>
       <div><i class="ms">smart_display</i><h3 style="margin:4px 0">Play it on a screen</h3><p>It builds itself piece by piece on a TV or projector, and repeats.</p></div>
       <div><i class="ms">school</i><h3 style="margin:4px 0">Learn from it</h3><p>Turn it into flashcards, a quiz, or cover the boxes and test yourself.</p></div>
       <div><i class="ms">print</i><h3 style="margin:4px 0">Print it or move it</h3><p>Save a PDF or picture. Bring maps in from WiseMapping, Xmind or FreeMind.</p></div>
     </div>
   </section>
-  <footer class="foot">Every map stays only in your own browser and is never sent to our server.</footer>
+  <footer class="foot">Maps you make without signing in stay in your own browser. Quran text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a>.</footer>
 </main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
@@ -81,6 +80,7 @@
 <script src="/static/js/anon-id.js"></script>
 <script src="/static/js/mindmap-data.js"></script>
 <script src="/static/js/mindmap-store.js"></script>
+<script src="/static/js/mindmap-account.js"></script>
 <script src="/static/js/mindmap-files.js"></script>
 <script src="/static/js/mindmap-flow.js"></script>
 <script src="/static/js/mindmap-draw.js"></script>

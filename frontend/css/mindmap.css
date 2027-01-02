@@ -190,28 +190,6 @@ textarea { min-height: 110px; resize: vertical; }
 .own { position: relative; } .own > button { display: block; width: 100%; padding: 0; text-align: start; } .own > button b { padding-inline-end: 92px; } .acts { position: absolute; inset-inline-end: 0; bottom: 2px; display: flex; background: #fff; } .acts button { padding: 0 9px; color: var(--mute); font-size: 14px; } .acts .ms { font-size: 21px; } .acts [data-sure] { background: #8d2b2b; color: #fff; }
 .uses { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; margin-top: 18px; } .uses p { margin: 4px 0; color: var(--mute); } .uses .ms { color: var(--pri); font-size: 30px; }
 .foot { padding-block: 26px 40px; margin-top: 30px; background: var(--sf); color: var(--mute); font-size: 14px; } .foot a { color: var(--pri); } .foot button { color: var(--pri); text-decoration: underline; padding: 0; min-height: 0; }
-/* Full-bleed alert banner: edge-to-edge of the viewport (not just the
-   1160px reading column), so it reads as a deliberate site-wide notice
-   rather than a card floating in the page. #land > .notice (class, not
-   the generic #land > * rule) is needed to win on specificity and set
-   its own horizontal inset instead of inheriting one. */
-.notice { display: flex; gap: 16px; align-items: flex-start; background: color-mix(in srgb, var(--gilt) 14%, #fff); border-block: 1px solid color-mix(in srgb, var(--gilt) 55%, transparent); border-inline-start: 5px solid var(--gilt); }
-#land > .notice { margin: 22px 0 0; padding-block: 22px; padding-inline: max(16px, calc((100% - 1160px) / 2)); }
-.notice .icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: color-mix(in srgb, var(--gilt) 30%, #fff); color: #6b4c0c; }
-.notice .icon .ms { font-size: 22px; }
-.notice strong { display: block; font: 700 19px "Gelasio", serif; color: var(--pri-d); margin-bottom: 5px; }
-.notice p { margin: 4px 0; color: var(--mute); font-size: 15px; line-height: 1.55; max-width: 62em; }
-#dlg .notice-list { margin: 10px 0 0; padding-inline-start: 22px; color: var(--mute); font-size: 15px; line-height: 1.55; } #dlg .notice-list li { margin-bottom: 8px; }
-.linklike { background: none; padding: 0; min-height: 0; color: var(--pri); text-decoration: underline; font-size: 14px; }
-.interest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--edge); }
-.interest label { flex: 1 1 260px; font-size: 14px; color: var(--mute); }
-.interest input { flex: 1 1 190px; width: auto; }
-.interest button { flex: none; }
-#dlg .interest-box { margin-top: 18px; padding: 14px 16px 16px; border: 1px solid var(--edge); border-radius: 8px; background: var(--sf); }
-#dlg .interest-box .kicker { margin: 0 0 8px; font: 700 11px/1.2 "PT Sans", sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); }
-#dlg .interest-box .interest { margin-top: 0; padding-top: 0; border-top: 0; }
-#dlg .row.final { margin-top: 18px; }
-#dlg .row.final .p { flex: 1 1 100%; min-height: 48px; font-size: 16px; }
 .n.rd { border-radius: 50%; } .flow .n.rd .t { text-align: center; padding-top: 26px; }
 .n.chart { max-width: 380px; } .n.chart .p { max-width: 340px; max-height: none; } #c-v img { max-width: 100%; border: 1px solid var(--edge); border-radius: 6px; }
 #toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 40; width: max-content; max-width: 90vw; padding: 10px 16px; border-radius: 8px; background: #0b1b33; color: #fff; }
