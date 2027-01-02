@@ -364,6 +364,17 @@ globalThis.tailwind.config = {
                     </div>
 
                     <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                        <div class="flex items-center justify-between flex-wrap gap-gutter-sm">
+                            <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">mail</span> Mind Map: interested in saved accounts</h3>
+                            <button id="mm-interest-copy" class="hidden shrink-0 px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface-variant font-body text-label-lg">Copy all emails</button>
+                        </div>
+                        <p class="font-body text-label-sm text-light-on-surface-variant">Mind Map is guest-only and local-storage-only today (see its own on-page notice). These are the people who asked, from inside the tool itself, to be told if per-user accounts/saving is ever added — the only place that tool stores an email address.</p>
+                        <div id="mm-interest-list" class="flex flex-col gap-gutter-xs"></div>
+                        <p id="mm-interest-empty-msg" class="hidden font-body text-body-md text-light-on-surface-variant">No one has asked yet.</p>
+                        <p id="mm-interest-error-msg" class="hidden font-body text-body-md text-light-error"></p>
+                    </div>
+
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
                         <h3 class="font-body text-title-md text-light-on-surface flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">cloud_queue</span> Blob storage cleanup</h3>
                         <p class="font-body text-label-sm text-light-on-surface-variant">Awraq and Pagination upload originals straight to Vercel Blob storage and delete them again once processed. This tracks whether the daily sweep that catches anything left behind is still actually running — so a runaway store shows up here, not as a billing alert.</p>
                         <div id="blob-health-content" class="flex flex-col gap-gutter-sm"></div>
@@ -1208,6 +1219,47 @@ globalThis.tailwind.config = {
 
         loadUsageGeo();
         loadBlobHealth();
+        loadMindmapInterest();
+    }
+
+    async function loadMindmapInterest() {
+        const listEl = document.getElementById('mm-interest-list');
+        const emptyEl = document.getElementById('mm-interest-empty-msg');
+        const errorEl = document.getElementById('mm-interest-error-msg');
+        const copyBtn = document.getElementById('mm-interest-copy');
+        listEl.innerHTML = '';
+        emptyEl.classList.add('hidden');
+        errorEl.classList.add('hidden');
+        copyBtn.classList.add('hidden');
+        try {
+            const res = await adminFetch('/api/admin/mindmap-interest');
+            const data = await res.json();
+            if (!res.ok) {
+                errorEl.textContent = data.detail || 'Request failed.';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            const signups = data.signups || [];
+            if (signups.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            signups.forEach(s => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-gutter-sm font-body text-body-md border-b border-light-outline-variant pb-gutter-xs';
+                row.innerHTML = `<span class="text-light-on-surface truncate">${escapeHtml(s.email)}</span><span class="shrink-0 text-label-sm text-light-on-surface-variant">${timeAgo(s.created_at)}</span>`;
+                listEl.appendChild(row);
+            });
+            copyBtn.classList.remove('hidden');
+            copyBtn.onclick = () => {
+                navigator.clipboard.writeText(signups.map(s => s.email).join('\n'));
+                copyBtn.textContent = 'Copied!';
+                setTimeout(() => { copyBtn.textContent = 'Copy all emails'; }, 1500);
+            };
+        } catch (e) {
+            errorEl.textContent = e.message || 'Network error.';
+            errorEl.classList.remove('hidden');
+        }
     }
 
     async function loadBlobHealth() {

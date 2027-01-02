@@ -10,6 +10,12 @@ let undo = [], redo = [], editing = null, joining = null;
 let mode = '', shown = null, covered = null, latest = '';   // '' | 'play' | 'recall', and what those have on screen
 const els = new Map(); let pos = new Map();
 const pref = Store.read('mm:pref', {}), savePref = () => Store.write('mm:pref', pref);
+// Counts only (a template id and a count of 1), never a map's actual content -
+// same fixed pattern as frontend/js/abjad.js's logUsage. Best-effort: a
+// logging failure must never interrupt the tool itself, so this is fire-and-forget.
+function logUsage(unitLabel) {
+  fetch('/api/internal/log-usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'mindmap', units: 1, unit_label: unitLabel }) }).catch(() => {});
+}
 const canEdit = () => role !== 'viewer' && !mode;
 const isFlow = () => map.type === 'flow';
 const closed = n => n.c && !shown;                  // a display opens every branch
@@ -478,7 +484,7 @@ async function ayah() {
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 /* Opens a template. It is only saved once something is changed, so looking around leaves nothing behind. */
 function template(t) {
-  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); };
+  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); };
   t.deeni ? askView(go) : go();
 }
 const linkBox = (i, url, label) => `<label for="${i}">${label}</label><div class="link"><input type="text" id="${i}" readonly value="${esc(url)}"><button data-copy="${i}">Copy</button></div>`;
