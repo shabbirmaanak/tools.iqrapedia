@@ -147,7 +147,7 @@ function arrowLabel(r, i, at) {
 }
 function layout() {
   pos = new Map();
-  world.querySelectorAll('.f, .rl').forEach(e => e.remove());
+  world.querySelectorAll('.f, .plus, .rl').forEach(e => e.remove());
   if (isFlow()) return flowLayout();
   pos = Draw.tree(map, n => boxSize(n.id), closed);
   let paths = '';
@@ -155,11 +155,24 @@ function layout() {
     const a = pos.get(n.id); if (!a) return;
     els.get(n.id).style.transform = `translate(${a.x}px, ${a.y}px)`;
     if (!closed(n)) n.ch.forEach((c, i) => { if (!shown || shown.has(c.id)) paths += `<path${c.id === latest ? ' class="new"' : ''}${tints.has(c.id) ? ` style="stroke:${tints.get(c.id)}"` : ''} d="${Draw.branch(map, pos, n, i)}"/>`; });
-    if (n === map.root || !n.ch.length || mode) return;
-    const b = document.createElement('button'); let inside = -1; if (n.c) walk(n, () => inside++);
-    b.className = 'f'; b.textContent = n.c ? inside : '–'; b.setAttribute('aria-label', n.c ? 'Open branch' : 'Close branch');
-    b.style.left = (a.s ? (a.s > 0 ? a.x + a.w + 3 : a.x - 29) : a.x + a.w / 2 - 13) + 'px'; b.style.top = (a.s ? a.y + a.h / 2 - 13 : a.y + a.h + 3) + 'px';
-    b.onclick = () => fold(n); world.append(b);
+    const hasFold = n !== map.root && n.ch.length && !mode;
+    if (hasFold) {
+      const b = document.createElement('button'); let inside = -1; if (n.c) walk(n, () => inside++);
+      b.className = 'f'; b.textContent = n.c ? inside : '–'; b.setAttribute('aria-label', n.c ? 'Open branch' : 'Close branch');
+      b.style.left = (a.s ? (a.s > 0 ? a.x + a.w + 3 : a.x - 29) : a.x + a.w / 2 - 13) + 'px'; b.style.top = (a.s ? a.y + a.h / 2 - 13 : a.y + a.h + 3) + 'px';
+      b.onclick = () => fold(n); world.append(b);
+    }
+    // A quick "+" beside every box, so a branch can be added with one tap
+    // instead of needing Tab or the bottom dock. Sits right where the first
+    // child would branch out from, nudged further out when the fold button
+    // (above) already occupies that exact spot.
+    if (!mode && canEdit()) {
+      const shift = hasFold ? 29 : 0, p = document.createElement('button');
+      p.className = 'plus'; p.textContent = '+'; p.setAttribute('aria-label', 'Add a branch here');
+      p.style.left = (a.s ? (a.s > 0 ? a.x + a.w + 3 + shift : a.x - 29 - shift) : a.x + a.w / 2 - 13) + 'px';
+      p.style.top = (a.s ? a.y + a.h / 2 - 13 : a.y + a.h + 3 + shift) + 'px';
+      p.onclick = () => { pick(n.id); child(); }; world.append(p);
+    }
   });
   map.rel.forEach((r, i) => {
     const a = pos.get(r.a), b = pos.get(r.b); if (!a || !b || shown && !(shown.has(r.a) && shown.has(r.b))) return;
