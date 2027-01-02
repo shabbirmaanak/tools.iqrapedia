@@ -240,7 +240,19 @@ def init_schema() -> bool:
             updated_at TEXT NOT NULL
         )
     """)
+    # Migrates a database created before the homepage's "Just launched"
+    # spotlight strip existed. Each fails harmlessly (duplicate column) once
+    # it's already there.
+    try:
+        client.execute("ALTER TABLE tools ADD COLUMN spotlight INTEGER NOT NULL DEFAULT 0")
+    except Exception:
+        pass
+    try:
+        client.execute("ALTER TABLE tools ADD COLUMN spotlight_order INTEGER NOT NULL DEFAULT 0")
+    except Exception:
+        pass
     _seed_default_tools(client)
+    _seed_default_spotlight(client)
     return True
 
 
@@ -282,23 +294,46 @@ def _seed_default_tools(client) -> None:
         )
 
 
+# The homepage's "Just launched" strip (frontend/index.html) as of the
+# spotlight feature shipping, so production doesn't change the moment the
+# spotlight/spotlight_order columns start existing. Runs once: it's a no-op
+# as soon as any row already has spotlight set, so it never overwrites an
+# admin's later choices (including "remove everything from the strip").
+_DEFAULT_SPOTLIGHT = ["chogadiya", "abjad", "mindmap"]
+
+
+def _seed_default_spotlight(client) -> None:
+    rs = client.execute("SELECT COUNT(*) FROM tools WHERE spotlight = 1")
+    if (rs.rows[0][0] or 0) > 0:
+        return
+    for order, slug in enumerate(_DEFAULT_SPOTLIGHT, start=1):
+        client.execute(
+            "UPDATE tools SET spotlight = 1, spotlight_order = ? WHERE slug = ?",
+            [order, slug],
+        )
+
+
 def _tool_row_to_dict(row: Tuple) -> Dict[str, Any]:
-    slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at = row
+    slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at, spotlight, spotlight_order = row
     return {
         "slug": slug, "display_name": display_name, "tagline": tagline,
         "description": description, "icon": icon, "enabled": bool(enabled),
         "disabled_reason": disabled_reason, "updated_at": updated_at,
+        "spotlight": bool(spotlight), "spotlight_order": spotlight_order,
     }
+
+
+_TOOLS_SELECT_COLUMNS = (
+    "slug, display_name, tagline, description, icon, enabled, disabled_reason, "
+    "updated_at, spotlight, spotlight_order"
+)
 
 
 def list_tools() -> List[Dict[str, Any]]:
     client = _get_client()
     if client is None:
         return []
-    rs = client.execute(
-        "SELECT slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at "
-        "FROM tools ORDER BY slug"
-    )
+    rs = client.execute(f"SELECT {_TOOLS_SELECT_COLUMNS} FROM tools ORDER BY slug")
     return [_tool_row_to_dict(row) for row in rs.rows]
 
 
@@ -307,8 +342,7 @@ def get_tool(slug: str) -> Optional[Dict[str, Any]]:
     if client is None:
         return None
     rs = client.execute(
-        "SELECT slug, display_name, tagline, description, icon, enabled, disabled_reason, updated_at "
-        "FROM tools WHERE slug = ?",
+        f"SELECT {_TOOLS_SELECT_COLUMNS} FROM tools WHERE slug = ?",
         [slug],
     )
     if not rs.rows:
@@ -316,13 +350,26 @@ def get_tool(slug: str) -> Optional[Dict[str, Any]]:
     return _tool_row_to_dict(rs.rows[0])
 
 
-_TOOLS_UPDATABLE_FIELDS = ("display_name", "tagline", "description", "icon", "enabled", "disabled_reason")
+def list_spotlight_tools() -> List[Dict[str, Any]]:
+    """The homepage's "Just launched" strip: every enabled tool marked
+    spotlight, in the admin's chosen order."""
+    return sorted(
+        (t for t in list_tools() if t["spotlight"] and t["enabled"]),
+        key=lambda t: (t["spotlight_order"], t["slug"]),
+    )
+
+
+_TOOLS_UPDATABLE_FIELDS = (
+    "display_name", "tagline", "description", "icon", "enabled", "disabled_reason",
+    "spotlight", "spotlight_order",
+)
 
 
 def update_tool(slug: str, fields: Dict[str, Any]) -> bool:
-    """Partial update - only keys in fields are changed. `enabled` may be a
-    bool or 0/1. Clears disabled_reason automatically when re-enabling,
-    since a stale reason from the last time it was off would be misleading."""
+    """Partial update - only keys in fields are changed. `enabled`/`spotlight`
+    may be a bool or 0/1. Clears disabled_reason automatically when
+    re-enabling, since a stale reason from the last time it was off would be
+    misleading."""
     client = _get_client()
     if client is None:
         return False
@@ -331,8 +378,10 @@ def update_tool(slug: str, fields: Dict[str, Any]) -> bool:
         if key not in fields:
             continue
         value = fields[key]
-        if key == "enabled":
+        if key in ("enabled", "spotlight"):
             value = 1 if value else 0
+        elif key == "spotlight_order":
+            value = int(value)
         sets.append(f"{key} = ?")
         args.append(value)
     if "enabled" in fields and fields["enabled"] and "disabled_reason" not in fields:

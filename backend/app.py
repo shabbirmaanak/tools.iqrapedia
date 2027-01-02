@@ -744,7 +744,8 @@ async def admin_update_tool(slug: str, request: Request, x_admin_token: Optional
         raise HTTPException(status_code=404, detail="No such tool.")
     body = await request.json()
     fields = {}
-    for key in ("display_name", "tagline", "description", "icon", "enabled", "disabled_reason"):
+    for key in ("display_name", "tagline", "description", "icon", "enabled", "disabled_reason",
+                "spotlight", "spotlight_order"):
         if key in body:
             fields[key] = body[key]
     if not fields:

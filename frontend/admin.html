@@ -1704,6 +1704,7 @@ globalThis.tailwind.config = {
                         <div class="font-mono text-mono-sm text-light-on-surface-variant">/${escapeHtml(t.slug)}</div>
                     </div>
                     <span class="font-body text-label-sm px-gutter-sm py-0.5 rounded-full ${t.enabled ? 'bg-light-secondary-container text-light-on-secondary-container' : 'bg-light-error-container text-light-on-error-container'}">${t.enabled ? 'Live' : 'Paused'}</span>
+                    ${t.spotlight ? `<span class="font-body text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container">Just launched #${t.spotlight_order}</span>` : ''}
                     <label class="inline-flex items-center gap-gutter-xs cursor-pointer select-none">
                         <input type="checkbox" class="tool-enabled-toggle sr-only" data-slug="${escapeHtml(t.slug)}" ${t.enabled ? 'checked' : ''}>
                         <span class="toggle-track relative inline-block w-10 h-6 rounded-full transition-colors ${t.enabled ? 'bg-light-primary' : 'bg-light-outline-variant'}">
@@ -1731,6 +1732,16 @@ globalThis.tailwind.config = {
                     <label class="flex flex-col gap-gutter-xs font-body text-label-sm text-light-on-surface-variant">Description on homepage
                         <textarea class="tool-field-desc rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md" rows="2">${escapeHtml(t.description)}</textarea>
                     </label>
+                    <div class="flex items-center gap-gutter-md flex-wrap p-gutter-sm rounded-sm bg-light-surface-container">
+                        <label class="inline-flex items-center gap-gutter-xs cursor-pointer select-none font-body text-label-lg text-light-on-surface">
+                            <input type="checkbox" class="tool-field-spotlight" ${t.spotlight ? 'checked' : ''}>
+                            Show in homepage "Just launched" strip
+                        </label>
+                        <label class="flex items-center gap-gutter-xs font-body text-label-sm text-light-on-surface-variant ${t.spotlight ? '' : 'hidden'}" data-spotlight-order-row>
+                            Order
+                            <input type="number" min="1" step="1" class="tool-field-spotlight-order w-16 rounded-sm border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-body-md" value="${t.spotlight_order || 1}">
+                        </label>
+                    </div>
                     <div class="flex items-center gap-gutter-sm">
                         <button type="button" class="tool-save-btn bg-light-primary text-light-on-primary font-body text-label-lg px-gutter-md py-gutter-xs rounded-sm" data-slug="${escapeHtml(t.slug)}">Save</button>
                         <span class="tool-save-msg font-body text-label-sm text-light-on-surface-variant"></span>
@@ -1752,12 +1763,15 @@ globalThis.tailwind.config = {
             const card = saveBtn.closest('div.border');
             const slug = saveBtn.dataset.slug;
             const msgEl = card.querySelector('.tool-save-msg');
+            const spotlight = card.querySelector('.tool-field-spotlight').checked;
             const fields = {
                 display_name: card.querySelector('.tool-field-name').value.trim(),
                 tagline: card.querySelector('.tool-field-tagline').value.trim(),
                 icon: card.querySelector('.tool-field-icon').value.trim(),
                 description: card.querySelector('.tool-field-desc').value.trim(),
                 disabled_reason: card.querySelector('.tool-field-reason').value.trim() || null,
+                spotlight,
+                spotlight_order: spotlight ? (parseInt(card.querySelector('.tool-field-spotlight-order').value, 10) || 1) : 0,
             };
             msgEl.textContent = 'Saving...';
             try {
@@ -1778,6 +1792,12 @@ globalThis.tailwind.config = {
     });
 
     document.getElementById('tools-rows').addEventListener('change', async (e) => {
+        const spotlightBox = e.target.closest('.tool-field-spotlight');
+        if (spotlightBox) {
+            const orderRow = spotlightBox.closest('div').querySelector('[data-spotlight-order-row]');
+            if (orderRow) orderRow.classList.toggle('hidden', !spotlightBox.checked);
+            return;
+        }
         const toggle = e.target.closest('.tool-enabled-toggle');
         if (!toggle) return;
         const slug = toggle.dataset.slug;

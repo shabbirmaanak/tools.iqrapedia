@@ -193,7 +193,7 @@ globalThis.tailwind.config = {
         </div>
       </div>
 
-      <div class="flex flex-col gap-gutter-sm">
+      <div id="just-launched-section" class="flex flex-col gap-gutter-sm">
         <div class="flex items-center gap-gutter-sm">
           <span class="material-symbols-outlined text-light-secondary text-title-lg" aria-hidden="true">rocket_launch</span>
           <h2 class="font-headline text-headline-md text-light-on-surface">Just launched</h2>
@@ -659,13 +659,14 @@ globalThis.tailwind.config = {
 
   <!-- Auto-scroll the "Just launched" strip on mobile, so new tools are seen
        without the visitor having to swipe. Pauses on the visitor's own touch
-       and resumes a few seconds later, from wherever they left it. -->
+       and resumes a few seconds later, from wherever they left it. Reads
+       track.children fresh on every tick (never caches a snapshot), because
+       the admin's spotlight picks can replace the strip's cards after this
+       script has already started running. -->
   <script>
     (function () {
       const track = document.getElementById('new-tools-strip');
       if (!track) return;
-      const cards = Array.from(track.children);
-      if (cards.length < 2) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
       let paused = false;
@@ -675,7 +676,7 @@ globalThis.tailwind.config = {
         return track.scrollWidth > track.clientWidth + 4;
       }
 
-      function currentIndex() {
+      function currentIndex(cards) {
         let best = 0, bestDist = Infinity;
         cards.forEach(function (card, i) {
           const dist = Math.abs(card.offsetLeft - track.scrollLeft);
@@ -695,7 +696,9 @@ globalThis.tailwind.config = {
 
       setInterval(function () {
         if (paused || !isScrollable()) return;
-        const next = (currentIndex() + 1) % cards.length;
+        const cards = Array.from(track.children);
+        if (cards.length < 2) return;
+        const next = (currentIndex(cards) + 1) % cards.length;
         track.scrollTo({ left: cards[next].offsetLeft, behavior: 'smooth' });
       }, 3200);
     })();
@@ -798,14 +801,36 @@ globalThis.tailwind.config = {
     })();
   </script>
 
-  <!-- Tile content + paused state, from the admin's tool on/off switches -->
+  <!-- Tile content + paused state, from the admin's tool on/off switches.
+       Also rebuilds the "Just launched" strip from the admin's spotlight
+       picks (Tools tab), since which tools appear there - and in what
+       order - is no longer fixed in this file. -->
   <script>
     (function () {
+      const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+
+      function spotlightCardHTML(t) {
+        return `<a href="/${encodeURIComponent(t.slug)}" class="snap-start shrink-0 w-60 sm:w-auto sm:shrink bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs sm:gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-sm bg-light-secondary-container text-light-on-secondary-container shrink-0">
+              <span class="material-symbols-outlined text-title-md sm:text-title-lg" aria-hidden="true">${escapeHtml(t.icon || 'build')}</span>
+            </span>
+            <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-label-sm shrink-0">New</span>
+          </div>
+          <h3 class="font-body text-title-md sm:text-title-lg text-light-on-surface">${escapeHtml(t.display_name)}</h3>
+          <p class="font-body text-body-md text-light-on-surface-variant">${escapeHtml(t.tagline)}</p>
+          <p class="hidden sm:block font-body text-body-md text-light-on-surface-variant">${escapeHtml(t.description)}</p>
+        </a>`;
+      }
+
       fetch('/api/tools')
         .then(res => res.json())
         .then(data => {
+          const tools = data.tools || [];
           const bySlug = {};
-          (data.tools || []).forEach(t => { bySlug[t.slug] = t; });
+          tools.forEach(t => { bySlug[t.slug] = t; });
           document.querySelectorAll('[data-tool]').forEach(tile => {
             const t = bySlug[tile.dataset.tool];
             if (!t) return;
@@ -832,6 +857,21 @@ globalThis.tailwind.config = {
               }
             }
           });
+
+          const spotlightSection = document.getElementById('just-launched-section');
+          const strip = document.getElementById('new-tools-strip');
+          if (strip && spotlightSection) {
+            const spotlighted = tools
+              .filter(t => t.spotlight && t.enabled)
+              .sort((a, b) => (a.spotlight_order - b.spotlight_order) || a.slug.localeCompare(b.slug));
+            if (spotlighted.length > 0) {
+              strip.innerHTML = spotlighted.map(spotlightCardHTML).join('');
+            } else {
+              // The admin cleared every pick - nothing to show, so hide the
+              // heading too rather than leave an empty "Just launched" row.
+              spotlightSection.classList.add('hidden');
+            }
+          }
         })
         .catch(() => {
           // Best-effort only; the page's own static content (matching the
