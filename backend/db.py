@@ -222,6 +222,13 @@ def init_schema() -> bool:
         )
     """)
     client.execute("""
+        CREATE TABLE IF NOT EXISTS mindmap_interest (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL
+        )
+    """)
+    client.execute("""
         CREATE TABLE IF NOT EXISTS tools (
             slug TEXT PRIMARY KEY,
             display_name TEXT NOT NULL,
@@ -1092,6 +1099,41 @@ def update_feedback_status(feedback_id: int, status: str) -> bool:
         [status, feedback_id],
     )
     return True
+
+
+def add_mindmap_interest(email: str) -> bool:
+    """Records someone's wish to be told if Mind Map ever gets per-user
+    accounts/saving (it is guest-only and local-storage-only by design today
+    - see frontend/js/mindmap.js). The only email address this whole
+    guest-only tool ever stores, and only because the person typed it into
+    this one optional box for this one purpose. Silently treats an email
+    already on the list as success (UNIQUE constraint), so double-submitting
+    isn't an error the person sees."""
+    client = _get_client()
+    if client is None:
+        return False
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        client.execute(
+            "INSERT OR IGNORE INTO mindmap_interest (email, created_at) VALUES (?, ?)",
+            [email, now],
+        )
+        return True
+    except Exception as e:
+        print(f"add_mindmap_interest failed: {e}")
+        return False
+
+
+def list_mindmap_interest() -> List[Dict[str, Any]]:
+    client = _get_client()
+    if client is None:
+        return []
+    try:
+        rs = client.execute("SELECT email, created_at FROM mindmap_interest ORDER BY created_at DESC")
+    except Exception as e:
+        print(f"list_mindmap_interest failed: {e}")
+        return []
+    return [{"email": row[0], "created_at": row[1]} for row in rs.rows]
 
 
 def log_blob_cleanup(

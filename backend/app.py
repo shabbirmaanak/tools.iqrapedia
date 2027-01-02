@@ -349,8 +349,12 @@ class InternalLogUsageRequest(BaseModel):
 # is entirely client-side on purpose - the Arabic text someone types must never
 # leave the page - so the browser logs counts only (never the text) straight
 # to this endpoint, the same way the Lisanly browser extension/keyboard do.
+# "mindmap" is the same situation again: the mind-map editor (frontend/js/mindmap.js)
+# is guest-only and entirely client-side on purpose - no map content ever reaches
+# the server - so it logs only which built-in template (by id) started a new map,
+# straight to this endpoint, the same way Abjad logs its action counts.
 # Fixed allowlist so this generic endpoint can't be used to pad another tool's stats.
-_INTERNAL_LOG_USAGE_TOOLS = {"lisanly", "lisanly_extension", "lisanly_keyboard", "abjad"}
+_INTERNAL_LOG_USAGE_TOOLS = {"lisanly", "lisanly_extension", "lisanly_keyboard", "abjad", "mindmap"}
 
 
 @app.post("/api/internal/log-usage")
@@ -423,6 +427,13 @@ class FeedbackRequest(BaseModel):
 
 class FeedbackStatusRequest(BaseModel):
     status: str
+
+
+class MindmapInterestRequest(BaseModel):
+    email: str
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 FEEDBACK_TOOL_LABELS = {
@@ -1051,6 +1062,30 @@ async def admin_update_feedback_status(feedback_id: int, req: FeedbackStatusRequ
     if not ok:
         raise HTTPException(status_code=404, detail="Feedback not found or could not be updated.")
     return JSONResponse(content={"success": True})
+
+
+@app.post("/api/mindmap/interest")
+async def mindmap_interest(req: MindmapInterestRequest):
+    """Public, guest-only endpoint: the only place in the whole Mind Map tool
+    that ever takes an email address, and only because someone chose to type
+    one in to be told if per-user accounts/saving (frontend/js/mindmap.js is
+    local-storage-only today) is ever built. Never tied to a person's maps
+    or usage - see db.add_mindmap_interest."""
+    email = req.email.strip().lower()
+    if not email or len(email) > 254 or not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    if not db.is_configured():
+        raise HTTPException(status_code=503, detail="This isn't available on this server yet.")
+    if not db.add_mindmap_interest(email):
+        raise HTTPException(status_code=500, detail="Could not save that. Please try again.")
+    return JSONResponse(content={"success": True})
+
+
+@app.get("/api/admin/mindmap-interest")
+async def admin_mindmap_interest(x_admin_token: Optional[str] = Header(default=None)):
+    require_admin(x_admin_token)
+    rows = db.list_mindmap_interest()
+    return JSONResponse(content={"success": True, "signups": rows, "count": len(rows)})
 
 
 @app.post("/api/admin/suggestions/{suggestion_id}/review")

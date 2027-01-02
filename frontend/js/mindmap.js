@@ -10,6 +10,12 @@ let undo = [], redo = [], editing = null, joining = null;
 let mode = '', shown = null, covered = null, latest = '';   // '' | 'play' | 'recall', and what those have on screen
 const els = new Map(); let pos = new Map();
 const pref = Store.read('mm:pref', {}), savePref = () => Store.write('mm:pref', pref);
+// Counts only (a template id and a count of 1), never a map's actual content -
+// same fixed pattern as frontend/js/abjad.js's logUsage. Best-effort: a
+// logging failure must never interrupt the tool itself, so this is fire-and-forget.
+function logUsage(unitLabel) {
+  fetch('/api/internal/log-usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'mindmap', units: 1, unit_label: unitLabel }) }).catch(() => {});
+}
 const canEdit = () => role !== 'viewer' && !mode;
 const isFlow = () => map.type === 'flow';
 const closed = n => n.c && !shown;                  // a display opens every branch
@@ -478,8 +484,33 @@ async function ayah() {
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 /* Opens a template. It is only saved once something is changed, so looking around leaves nothing behind. */
 function template(t) {
-  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); };
+  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); };
   t.deeni ? askView(go) : go();
+}
+// A one-time, hard-to-miss notice about where maps live (see the on-page
+// .notice box too) - shown once per browser, tracked in the same mm:pref
+// localStorage object as every other per-browser preference here.
+function disclaimer() {
+  open(`<h2>Please read before you start</h2><p>This tool has no account and no sign-in, and nothing you make is ever sent to our server.</p><ul class="notice-list"><li>Every map is kept only inside <b>this one browser</b>, on this one device.</li><li>Clearing this browser's history or site data, reinstalling it, or opening the tool on a different browser or device will lose every map here for good.</li><li>There is no account and no backup on our end, so a lost map cannot be recovered.</li><li>If a map matters to you, download a copy from the menu regularly and keep it somewhere safe.</li></ul><div class="interest"><label for="w-email-d">Want maps saved to an account one day, instead of only this browser? Leave your email and we'll let you know if that's ever built.</label><input type="email" id="w-email-d" placeholder="you@example.com" aria-label="Email address"><button id="w-go-d">Notify me</button></div>${row('I understand')}`);
+  $('w-go-d').onclick = () => interestSubmit($('w-email-d'), $('w-go-d'));
+}
+// Reusable email-capture dialog for the "let me know about per-user saving"
+// ask on the home dashboard (see disclaimer() above for the one inside the
+// first-visit notice). Never tied to a person's maps or usage.
+function interestSignup() {
+  open(`<h2>Get notified</h2><p>Mind Map has no accounts today - every map stays only in this browser (see the notice on the home page). Want maps saved to an account one day instead? Leave your email and we'll let you know if that's ever built.</p><div class="interest"><input type="email" id="w-email" placeholder="you@example.com" aria-label="Email address"><button id="w-go">Notify me</button></div>${row('Close')}`);
+  $('w-go').onclick = () => interestSubmit($('w-email'), $('w-go'));
+}
+async function interestSubmit(inputEl, buttonEl) {
+  const email = inputEl.value.trim();
+  if (!email) return say('Please enter an email address.');
+  buttonEl.disabled = true;
+  try {
+    const r = await fetch('/api/mindmap/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'Could not save that.');
+    inputEl.value = ''; inputEl.disabled = true; buttonEl.textContent = 'Thanks!';
+  } catch (e) { buttonEl.disabled = false; say(e.message); }
 }
 function search() {
   open(`<h2>Find in map</h2><input type="search" id="s-q" aria-label="Words to find" dir="auto"><div class="list" id="s-r" style="margin-top:12px"></div>${row()}`);
@@ -681,6 +712,8 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
     async open(i) { enter(); if (!await openMap(i)) home(); },
     async copy(i) { try { const d = (await Store.open(i)).data; d.title = `${d.title} (copy)`.slice(0, 120); begin(d); } catch (e) { say(e.message); } },
   });
+  if ($('h-interest')) $('h-interest').onclick = interestSignup;
+  if (!pref.seenWarn && !embed) { pref.seenWarn = 1; savePref(); disclaimer(); }
   const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); if (!(Store.who && Store.isLocal(wanted))) say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
   addEventListener('popstate', async () => { const m = new URLSearchParams(location.search).get('m'); if (dlg.open) dlg.close(); if (m && history.state?.ed) { Home.hide(); if (m !== id) await openMap(m); else show(); } else home(); });
   await start();
