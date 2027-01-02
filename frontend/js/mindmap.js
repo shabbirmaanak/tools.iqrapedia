@@ -48,9 +48,9 @@ const prune = () => { const ids = new Set(); walk(map.root, n => ids.add(n.id));
 function rewind(from, to) { stop(); if (!from.length || !canEdit()) return; to.push(JSON.stringify(map)); map = JSON.parse(from.pop()); cur(); show(); save(); }
 async function openMap(mapId, edit) {
   try { const got = await Store.open(mapId, edit); use(got.data, mapId, got.role); if (got.offline) say('No internet. This is the copy kept in this browser.'); return true; }
-  catch (e) { say(e.message); return false; }
+  catch (e) { if (!embed) home(); say(e.message); return false; }
 }
-function begin(m) { enter(); use(m, null, 'owner'); save(); address(); }
+function begin(m) { try { enter(); use(m, null, 'owner'); save(); address(); } catch { home(); say('Could not open that map. Please try again.'); } }
 /* The front page and the editor share one page, so the phone's Back button goes from a map to the front page. */
 const enter = () => { if (Home.open) { history.pushState({ ed: 1 }, '', location.pathname); Home.hide(); } };
 function home() { stop(); if (mode) leave(); if (dlg.open) dlg.close(); if (!$('show').hidden) presentEnd(); Store.flush(); if (history.state?.ed) history.pushState(null, '', location.pathname); document.title = pageTitle; Home.show(sample(), !!id); }
@@ -484,7 +484,9 @@ async function ayah() {
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 /* Opens a template. It is only saved once something is changed, so looking around leaves nothing behind. */
 function template(t) {
-  const go = () => { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); };
+  // enter() hides the dashboard before use() can fail, so a thrown error must
+  // send the person back there instead of leaving a blank, dead canvas.
+  const go = () => { try { enter(); use(Templates.make(t, branches()), null, 'owner'); address(); logUsage(t.id); } catch { home(); say('Could not open that. Please try again.'); } };
   t.deeni ? askView(go) : go();
 }
 const linkBox = (i, url, label) => `<label for="${i}">${label}</label><div class="link"><input type="text" id="${i}" readonly value="${esc(url)}"><button data-copy="${i}">Copy</button></div>`;
@@ -712,6 +714,13 @@ new ResizeObserver(() => { const w = view.clientWidth; if (map && !editing && w 
     async open(i) { enter(); if (!await openMap(i)) home(); },
     async copy(i) { try { const d = (await Store.open(i)).data; d.title = `${d.title} (copy)`.slice(0, 120); begin(d); } catch (e) { say(e.message); } },
   });
+  if ($('t-go')) {
+    const tGo = $('t-go'), tMenu = $('t-menu');
+    const closeTools = () => { tMenu.hidden = true; tGo.setAttribute('aria-expanded', 'false'); };
+    tGo.onclick = e => { e.stopPropagation(); const open = tMenu.hidden; if (open) { tMenu.hidden = false; tGo.setAttribute('aria-expanded', 'true'); } else closeTools(); };
+    document.addEventListener('click', e => { if (!tMenu.hidden && !tMenu.contains(e.target) && e.target !== tGo) closeTools(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTools(); });
+  }
   const wish = Templates.get(ask.get('t')), start = async () => { use(sample(), null, 'owner'); if (wanted) { Home.hide(); if (!await openMap(wanted, edit)) { if (!embed) home(); if (!(Store.who && Store.isLocal(wanted))) say('That map could not be opened. It may be private or deleted.'); } } else if (wish) template(wish); else Home.show(sample()); };
   addEventListener('popstate', async () => { const m = new URLSearchParams(location.search).get('m'); if (dlg.open) dlg.close(); if (m && history.state?.ed) { Home.hide(); if (m !== id) await openMap(m); else show(); } else home(); });
   Object.assign(Account.ui, { open, row, each, say, home, download: Files.download, async share(i) { enter(); if (await openMap(i)) share(); else home(); } });
